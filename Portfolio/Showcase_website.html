@@ -1,0 +1,683 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Alex Rivera — Product Designer & Front-end Developer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #ffffff;
+    --bg-alt: #f8fafc;
+    --text: #0f172a;
+    --text-2: #334155;
+    --muted: #64748b;
+    --accent: #2563eb;
+    --accent-dark: #1d4ed8;
+    --accent-soft: #eff6ff;
+    --border: #e2e8f0;
+    --border-strong: #cbd5e1;
+    --radius: 14px;
+    --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
+    --shadow-md: 0 10px 30px rgba(15, 23, 42, 0.08);
+    --shadow-lg: 0 24px 60px rgba(15, 23, 42, 0.12);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+    line-height: 1.65;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+
+  img { display: block; max-width: 100%; }
+
+  .wrap { width: min(1140px, 100% - 2.5rem); margin-inline: auto; }
+
+  /* ---------- Header (no logo) ---------- */
+  header {
+    position: sticky; top: 0; z-index: 50;
+    background: rgba(255, 255, 255, 0.85);
+    backdrop-filter: blur(14px);
+    border-bottom: 1px solid var(--border);
+  }
+  .nav {
+    display: flex; align-items: center; justify-content: center;
+    height: 68px; position: relative;
+  }
+  .nav-links { display: flex; gap: 2.4rem; list-style: none; }
+  .nav-links a {
+    color: var(--muted); text-decoration: none;
+    font-size: 0.87rem; font-weight: 500;
+    transition: color 0.2s;
+  }
+  .nav-links a:hover { color: var(--text); }
+
+  .burger {
+    display: none; background: none; border: 0; color: var(--text);
+    font-size: 1.4rem; cursor: pointer; position: absolute; right: 0;
+    padding: 0.25rem 0.5rem;
+  }
+
+  /* ---------- Buttons ---------- */
+  .btn {
+    display: inline-flex; align-items: center; gap: 0.45rem;
+    padding: 0.8rem 1.5rem; border-radius: 8px;
+    font-size: 0.9rem; font-weight: 600;
+    text-decoration: none; font-family: inherit;
+    transition: background 0.18s, border-color 0.18s, transform 0.15s, box-shadow 0.2s;
+    border: 1px solid transparent;
+  }
+  .btn-primary {
+    background: var(--accent); color: #fff;
+    box-shadow: 0 6px 16px rgba(37, 99, 235, 0.22);
+  }
+  .btn-primary:hover {
+    background: var(--accent-dark);
+    transform: translateY(-1px);
+    box-shadow: 0 10px 22px rgba(37, 99, 235, 0.3);
+  }
+  .btn-outline {
+    background: #fff; color: var(--text-2);
+    border-color: var(--border-strong);
+  }
+  .btn-outline:hover {
+    border-color: var(--text-2);
+    color: var(--text);
+  }
+  .btn svg { width: 15px; height: 15px; transition: transform 0.2s; }
+  .btn:hover svg { transform: translateX(2px); }
+
+  /* ---------- Hero ---------- */
+  .hero { padding: 5.5rem 0 4.5rem; }
+  .hero-grid {
+    display: grid; grid-template-columns: 1.05fr 1fr;
+    gap: 4rem; align-items: center;
+  }
+  .eyebrow {
+    display: inline-flex; align-items: center; gap: 0.5rem;
+    font-size: 0.74rem; letter-spacing: 0.1em; text-transform: uppercase;
+    color: var(--text-2); font-weight: 600;
+    background: var(--bg-alt); border: 1px solid var(--border);
+    padding: 0.35rem 0.85rem; border-radius: 999px;
+    margin-bottom: 1.4rem;
+  }
+  .eyebrow .dot {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: #22c55e;
+    box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.18);
+  }
+
+  .hero h1 {
+    font-size: clamp(2.2rem, 4.6vw, 3.4rem);
+    line-height: 1.12; letter-spacing: -0.035em;
+    font-weight: 700; margin-bottom: 1.2rem;
+  }
+  .hero h1 span { color: var(--accent); }
+
+  .hero p {
+    color: var(--muted); font-size: 1.05rem;
+    max-width: 32rem; margin-bottom: 2rem;
+  }
+
+  .hero-media { position: relative; }
+  .hero-media > img {
+    width: 100%; aspect-ratio: 4 / 3.4;
+    object-fit: cover; border-radius: var(--radius);
+    box-shadow: var(--shadow-md);
+    background: var(--bg-alt);
+  }
+  .hero-card {
+    position: absolute; left: -1.25rem; bottom: -1.5rem;
+    background: #fff; border: 1px solid var(--border);
+    border-radius: 12px; padding: 1rem 1.25rem;
+    box-shadow: var(--shadow-lg);
+    display: flex; align-items: center; gap: 0.9rem;
+  }
+  .hero-card .num {
+    font-size: 1.5rem; font-weight: 700;
+    letter-spacing: -0.03em; color: var(--text);
+    line-height: 1;
+  }
+  .hero-card .label {
+    font-size: 0.76rem; color: var(--muted);
+    line-height: 1.3; font-weight: 500;
+  }
+  .hero-card .divider { width: 1px; height: 34px; background: var(--border); }
+
+  /* ---------- Client strip ---------- */
+  .clients {
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+    background: var(--bg-alt);
+    padding: 1.6rem 0;
+  }
+  .clients-inner {
+    display: flex; flex-wrap: wrap;
+    align-items: center; justify-content: center;
+    gap: 2.75rem;
+  }
+  .clients span {
+    font-size: 0.78rem; font-weight: 600;
+    letter-spacing: 0.14em; text-transform: uppercase;
+    color: #94a3b8;
+  }
+
+  /* ---------- Sections ---------- */
+  section { padding: 5rem 0; }
+  .section-head { margin-bottom: 2.6rem; max-width: 40rem; }
+  .section-label {
+    font-size: 0.74rem; font-weight: 600; letter-spacing: 0.12em;
+    text-transform: uppercase; color: var(--accent); margin-bottom: 0.7rem;
+    display: block;
+  }
+  .section-head h2 {
+    font-size: clamp(1.6rem, 3vw, 2.15rem);
+    letter-spacing: -0.03em; margin-bottom: 0.6rem; font-weight: 700;
+  }
+  .section-head p { color: var(--muted); font-size: 0.97rem; }
+
+  /* ---------- Filters ---------- */
+  .filters { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 2.2rem; }
+  .filter {
+    background: #fff; border: 1px solid var(--border-strong);
+    color: var(--text-2); padding: 0.45rem 1.05rem;
+    border-radius: 999px; font-size: 0.82rem; font-weight: 500;
+    cursor: pointer; font-family: inherit;
+    transition: all 0.18s;
+  }
+  .filter:hover { border-color: var(--muted); color: var(--text); }
+  .filter.active {
+    background: var(--text); border-color: var(--text);
+    color: #fff; font-weight: 600;
+  }
+
+  /* ---------- Project grid ---------- */
+  .grid {
+    display: grid; gap: 1.5rem;
+    grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+  }
+  .card {
+    background: #fff; border: 1px solid var(--border);
+    border-radius: var(--radius); overflow: hidden;
+    display: flex; flex-direction: column;
+    transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+    box-shadow: var(--shadow-sm);
+  }
+  .card:hover {
+    transform: translateY(-4px);
+    border-color: var(--border-strong);
+    box-shadow: var(--shadow-md);
+  }
+
+  .thumb {
+    position: relative; overflow: hidden;
+    aspect-ratio: 16 / 10; background: var(--bg-alt);
+  }
+  .thumb img {
+    width: 100%; height: 100%; object-fit: cover;
+    transition: transform 0.6s cubic-bezier(0.2, 0.7, 0.3, 1);
+  }
+  .card:hover .thumb img { transform: scale(1.045); }
+
+  .card-body {
+    padding: 1.35rem 1.4rem 1.5rem;
+    display: flex; flex-direction: column; flex: 1;
+  }
+  .tag {
+    font-size: 0.7rem; text-transform: uppercase;
+    letter-spacing: 0.1em; color: var(--muted);
+    font-weight: 600; margin-bottom: 0.45rem;
+  }
+  .card-body h3 {
+    font-size: 1.08rem; font-weight: 600;
+    letter-spacing: -0.015em; margin-bottom: 0.4rem;
+  }
+  .card-body p { color: var(--muted); font-size: 0.88rem; flex: 1; }
+
+  .card-link {
+    margin-top: 1.2rem; font-size: 0.85rem; font-weight: 600;
+    color: var(--accent); text-decoration: none;
+    display: inline-flex; align-items: center; gap: 0.35rem;
+  }
+  .card-link svg { width: 14px; height: 14px; transition: transform 0.2s; }
+  .card-link:hover { color: var(--accent-dark); }
+  .card-link:hover svg { transform: translateX(3px); }
+
+  .hidden { display: none !important; }
+
+  /* ---------- About ---------- */
+  .about { background: var(--bg-alt); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+  .about-grid {
+    display: grid; grid-template-columns: 1fr 1.15fr;
+    gap: 4rem; align-items: center;
+  }
+  .about-media img {
+    width: 100%; aspect-ratio: 4 / 4.4;
+    object-fit: cover; border-radius: var(--radius);
+    box-shadow: var(--shadow-md);
+    background: var(--border);
+  }
+  .about-text h2 {
+    font-size: clamp(1.6rem, 3vw, 2.15rem);
+    letter-spacing: -0.03em; margin-bottom: 1.1rem; font-weight: 700;
+  }
+  .about-text p {
+    color: var(--muted); font-size: 0.97rem; margin-bottom: 1rem;
+  }
+
+  .skills { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1.6rem; }
+  .skill {
+    font-size: 0.79rem; font-weight: 500;
+    color: var(--text-2); background: #fff;
+    border: 1px solid var(--border);
+    padding: 0.38rem 0.85rem; border-radius: 6px;
+  }
+
+  .stats {
+    display: grid; grid-template-columns: repeat(4, 1fr);
+    gap: 1.5rem; margin-top: 3rem;
+    padding-top: 2.5rem; border-top: 1px solid var(--border);
+  }
+  .stat strong {
+    display: block; font-size: 1.75rem; font-weight: 700;
+    letter-spacing: -0.03em; line-height: 1.1; margin-bottom: 0.2rem;
+  }
+  .stat span { font-size: 0.82rem; color: var(--muted); }
+
+  /* ---------- Contact ---------- */
+  .contact {
+    background: #0f172a;
+    border-radius: 18px;
+    padding: 4.5rem 2rem;
+    text-align: center;
+    position: relative;
+    overflow: hidden;
+  }
+  .contact::before {
+    content: "";
+    position: absolute; inset: 0;
+    background:
+      radial-gradient(circle at 15% 20%, rgba(37, 99, 235, 0.35), transparent 45%),
+      radial-gradient(circle at 85% 85%, rgba(14, 165, 233, 0.22), transparent 50%);
+    pointer-events: none;
+  }
+  .contact-inner { position: relative; z-index: 1; }
+  .contact .section-label { color: #93c5fd; }
+  .contact h2 {
+    color: #fff; font-size: clamp(1.7rem, 3.2vw, 2.4rem);
+    letter-spacing: -0.03em; margin-bottom: 0.8rem; font-weight: 700;
+  }
+  .contact p {
+    color: #94a3b8; max-width: 30rem;
+    margin: 0 auto 2rem; font-size: 0.97rem;
+  }
+  .contact .btn-primary { background: #fff; color: #0f172a; box-shadow: none; }
+  .contact .btn-primary:hover { background: #e2e8f0; box-shadow: 0 8px 24px rgba(0,0,0,0.25); }
+
+  .socials {
+    margin-top: 2.4rem; display: flex; justify-content: center;
+    flex-wrap: wrap; gap: 2rem;
+    font-size: 0.85rem; font-weight: 500;
+  }
+  .socials a {
+    color: #94a3b8; text-decoration: none;
+    transition: color 0.2s;
+  }
+  .socials a:hover { color: #fff; }
+
+  /* ---------- Footer ---------- */
+  footer {
+    border-top: 1px solid var(--border);
+    padding: 2rem 0;
+    color: var(--muted); font-size: 0.82rem;
+    display: flex; justify-content: space-between;
+    flex-wrap: wrap; gap: 1rem;
+  }
+  footer a { color: var(--muted); text-decoration: none; }
+  footer a:hover { color: var(--text); }
+
+  /* ---------- Reveal ---------- */
+  .reveal {
+    opacity: 0; transform: translateY(20px);
+    transition: opacity 0.55s ease, transform 0.55s ease;
+  }
+  .reveal.visible { opacity: 1; transform: none; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .reveal { opacity: 1; transform: none; transition: none; }
+    html { scroll-behavior: auto; }
+  }
+
+  /* ---------- Responsive ---------- */
+  @media (max-width: 960px) {
+    .hero-grid { grid-template-columns: 1fr; gap: 3rem; }
+    .hero-media > img { aspect-ratio: 16 / 10; }
+    .hero-card { left: 1rem; bottom: -1.25rem; }
+    .about-grid { grid-template-columns: 1fr; gap: 2.5rem; }
+    .about-media { order: -1; }
+    .about-media img { aspect-ratio: 16 / 10; }
+    .stats { grid-template-columns: repeat(2, 1fr); gap: 1.5rem 1rem; }
+  }
+
+  @media (max-width: 820px) {
+    .hero { padding: 3.5rem 0 4rem; }
+    section { padding: 3.5rem 0; }
+    .nav { justify-content: flex-end; }
+    .nav-links {
+      position: absolute; top: 68px; left: 0; right: 0;
+      flex-direction: column; gap: 0;
+      background: #fff; border-bottom: 1px solid var(--border);
+      display: none; padding: 0.5rem 0;
+      box-shadow: 0 18px 30px rgba(15, 23, 42, 0.08);
+    }
+    .nav-links.open { display: flex; }
+    .nav-links li { padding: 0.75rem 1.5rem; }
+    .burger { display: block; }
+    .contact { padding: 3rem 1.5rem; border-radius: 14px; }
+    .hero-card { padding: 0.85rem 1rem; }
+    .hero-card .num { font-size: 1.25rem; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap nav">
+    <button class="burger" id="burger" aria-label="Toggle navigation" aria-expanded="false">☰</button>
+    <ul class="nav-links" id="navLinks">
+      <li><a href="#work">Work</a></li>
+      <li><a href="#about">About</a></li>
+      <li><a href="#contact">Contact</a></li>
+    </ul>
+  </div>
+</header>
+
+<main>
+  <!-- Hero -->
+  <section class="hero">
+    <div class="wrap hero-grid">
+      <div class="reveal">
+        <span class="eyebrow"><span class="dot"></span> Available for freelance</span>
+        <h1>Product design that ships and <span>earns trust</span>.</h1>
+        <p>I'm Alex Rivera — a product designer and front-end developer helping ambitious teams turn complex ideas into clear, usable interfaces.</p>
+        <a href="#work" class="btn btn-primary">
+          View selected work
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+        </a>
+        <a href="#contact" class="btn btn-outline" style="margin-left:0.6rem">Get in touch</a>
+      </div>
+
+      <div class="hero-media reveal">
+        <img
+          src="https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&w=1200&q=80"
+          alt="Modern design studio workspace"
+          loading="eager"
+          onerror="this.src='https://picsum.photos/seed/studio/1200/1000'">
+        <div class="hero-card">
+          <div>
+            <div class="num">48</div>
+            <div class="label">Projects<br>shipped</div>
+          </div>
+          <div class="divider"></div>
+          <div>
+            <div class="num">7 yrs</div>
+            <div class="label">Design<br>practice</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Client strip (text only, no logos) -->
+  <div class="clients">
+    <div class="wrap clients-inner">
+      <span>Northwind</span>
+      <span>Ember Co.</span>
+      <span>Lumen</span>
+      <span>Atlas Type</span>
+      <span>Pulse</span>
+      <span>Ledgerly</span>
+    </div>
+  </div>
+
+  <!-- Work -->
+  <section id="work">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <span class="section-label">Selected work</span>
+        <h2>Recent projects</h2>
+        <p>A sample of product, web, and brand work — filter by discipline to explore.</p>
+      </div>
+
+      <div class="filters reveal">
+        <button class="filter active" data-filter="all">All projects</button>
+        <button class="filter" data-filter="product">Product</button>
+        <button class="filter" data-filter="web">Web</button>
+        <button class="filter" data-filter="brand">Brand</button>
+      </div>
+
+      <div class="grid">
+        <article class="card reveal" data-cat="product">
+          <div class="thumb">
+            <img src="https://images.unsplash.com/photo-1551288049-bebda4e38f71?auto=format&fit=crop&w=900&q=80"
+                 alt="Analytics dashboard interface" loading="lazy"
+                 onerror="this.src='https://picsum.photos/seed/pulse/900/560'">
+          </div>
+          <div class="card-body">
+            <div class="tag">Product · Dashboard</div>
+            <h3>Pulse Analytics</h3>
+            <p>A real-time dashboard that turns noisy operational data into clear, actionable insight.</p>
+            <a href="#" class="card-link">
+              View case study
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+            </a>
+          </div>
+        </article>
+
+        <article class="card reveal" data-cat="web">
+          <div class="thumb">
+            <img src="https://images.unsplash.com/photo-1467232004584-a241de8bcf5d?auto=format&fit=crop&w=900&q=80"
+                 alt="Designer working on a website layout" loading="lazy"
+                 onerror="this.src='https://picsum.photos/seed/northwind/900/560'">
+          </div>
+          <div class="card-body">
+            <div class="tag">Web · Editorial</div>
+            <h3>Northwind Studio</h3>
+            <p>A modular portfolio system with restrained motion and a strong focus on readability.</p>
+            <a href="#" class="card-link">
+              View case study
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+            </a>
+          </div>
+        </article>
+
+        <article class="card reveal" data-cat="brand">
+          <div class="thumb">
+            <img src="https://images.unsplash.com/photo-1442512595331-e89e73853f31?auto=format&fit=crop&w=900&q=80"
+                 alt="Specialty coffee cup on a wooden table" loading="lazy"
+                 onerror="this.src='https://picsum.photos/seed/ember/900/560'">
+          </div>
+          <div class="card-body">
+            <div class="tag">Brand · Identity</div>
+            <h3>Ember Roasters</h3>
+            <p>A confident identity system for a specialty coffee brand — packaging, retail, and print.</p>
+            <a href="#" class="card-link">
+              View case study
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+            </a>
+          </div>
+        </article>
+
+        <article class="card reveal" data-cat="product">
+          <div class="thumb">
+            <img src="https://images.unsplash.com/photo-1554224155-6726b3ff858f?auto=format&fit=crop&w=900&q=80"
+                 alt="Financial planning documents and calculator" loading="lazy"
+                 onerror="this.src='https://picsum.photos/seed/ledgerly/900/560'">
+          </div>
+          <div class="card-body">
+            <div class="tag">Product · Mobile</div>
+            <h3>Ledgerly</h3>
+            <p>A mobile-first budgeting app built around an opinionated onboarding flow and zero clutter.</p>
+            <a href="#" class="card-link">
+              View case study
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+            </a>
+          </div>
+        </article>
+
+        <article class="card reveal" data-cat="web">
+          <div class="thumb">
+            <img src="https://images.unsplash.com/photo-1576091160399-112ba8d25d1d?auto=format&fit=crop&w=900&q=80"
+                 alt="Healthcare professional using a tablet" loading="lazy"
+                 onerror="this.src='https://picsum.photos/seed/lumen/900/560'">
+          </div>
+          <div class="card-body">
+            <div class="tag">Web · Healthcare</div>
+            <h3>Lumen Health</h3>
+            <p>A trustworthy, accessible marketing site for a telehealth startup entering a crowded market.</p>
+            <a href="#" class="card-link">
+              View case study
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+            </a>
+          </div>
+        </article>
+
+        <article class="card reveal" data-cat="brand">
+          <div class="thumb">
+            <img src="https://images.unsplash.com/photo-1524578271613-d550eacf6090?auto=format&fit=crop&w=900&q=80"
+                 alt="Typography specimens and letterforms" loading="lazy"
+                 onerror="this.src='https://picsum.photos/seed/atlas/900/560'">
+          </div>
+          <div class="card-body">
+            <div class="tag">Brand · Typography</div>
+            <h3>Atlas Type</h3>
+            <p>A bespoke typeface and visual language for a design tooling company.</p>
+            <a href="#" class="card-link">
+              View case study
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+            </a>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- About -->
+  <section id="about" class="about">
+    <div class="wrap">
+      <div class="about-grid">
+        <div class="about-media reveal">
+          <img src="https://images.unsplash.com/photo-1522071820081-009f0129c71c?auto=format&fit=crop&w=1000&q=80"
+               alt="Design team collaborating around a table" loading="lazy"
+               onerror="this.src='https://picsum.photos/seed/team/1000/1100'">
+        </div>
+
+        <div class="about-text reveal">
+          <span class="section-label">About</span>
+          <h2>Small team, sharp focus.</h2>
+          <p>I partner with founders and product teams to turn rough ideas into interfaces that feel inevitable. No bloated decks — just working prototypes, honest feedback, and shipped work.</p>
+          <p>Every project starts with a question: what's the one thing this needs to do well? Then we build outward from there, keeping the scope honest and the quality high.</p>
+
+          <div class="skills">
+            <span class="skill">UI/UX Design</span>
+            <span class="skill">Design Systems</span>
+            <span class="skill">Front-end Development</span>
+            <span class="skill">Prototyping</span>
+            <span class="skill">Brand Identity</span>
+            <span class="skill">Motion Design</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="stats reveal">
+        <div class="stat"><strong>48</strong><span>Projects shipped</span></div>
+        <div class="stat"><strong>12</strong><span>Long-term clients</span></div>
+        <div class="stat"><strong>7 yrs</strong><span>In practice</span></div>
+        <div class="stat"><strong>3</strong><span>Design awards</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Contact -->
+  <section id="contact">
+    <div class="wrap">
+      <div class="contact reveal">
+        <div class="contact-inner">
+          <span class="section-label">Contact</span>
+          <h2>Have something worth building?</h2>
+          <p>Tell me about the project. I reply within two business days, usually faster.</p>
+          <a href="mailto:hello@example.com" class="btn btn-primary">
+            hello@example.com
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+          </a>
+          <div class="socials">
+            <a href="#">LinkedIn</a>
+            <a href="#">Dribbble</a>
+            <a href="#">GitHub</a>
+            <a href="#">Read.cv</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="wrap">
+  <span>© 2026 Alex Rivera. All rights reserved.</span>
+  <span>Demo portfolio — no logo, ready to customize.</span>
+</footer>
+
+<script>
+  // Mobile nav
+  const burger = document.getElementById('burger');
+  const navLinks = document.getElementById('navLinks');
+  burger.addEventListener('click', () => {
+    const open = navLinks.classList.toggle('open');
+    burger.setAttribute('aria-expanded', open);
+  });
+  navLinks.addEventListener('click', e => {
+    if (e.target.tagName === 'A') navLinks.classList.remove('open');
+  });
+
+  // Project filtering
+  const filters = document.querySelectorAll('.filter');
+  const cards = document.querySelectorAll('.card');
+  filters.forEach(btn => {
+    btn.addEventListener('click', () => {
+      filters.forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      const f = btn.dataset.filter;
+      cards.forEach(card => {
+        const show = f === 'all' || card.dataset.cat === f;
+        card.classList.toggle('hidden', !show);
+      });
+    });
+  });
+
+  // Scroll reveal
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) {
+        entry.target.classList.add('visible');
+        observer.unobserve(entry.target);
+      }
+    });
+  }, { threshold: 0.12 });
+
+  document.querySelectorAll('.reveal').forEach((el, i) => {
+    el.style.transitionDelay = `${Math.min(i * 60, 300)}ms`;
+    observer.observe(el);
+  });
+</script>
+
+</body>
+</html>
