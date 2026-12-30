@@ -19,25 +19,30 @@ if ($action === 'invite') {
     $name  = trim((string)($d['full_name'] ?? ''));
     $role  = (string)($d['role_code'] ?? '');
     if (!$email || !$name || !$role) json_err('email, full_name, role_code required', 422);
+    if (!valid_email($email)) json_err('Invalid email', 422);
+    enum_in($role, ['ADM','DRV','STU'], 'role_code');
 
-    // Generate random temp password; would be emailed in production.
-    $temp = bin2hex(random_bytes(4));
+    // Strong temp password (16 random bytes, hex) — returned ONCE here, must be changed on first login.
+    // In production this is emailed, not returned; kept in response for admin-handoff flows.
+    $temp = bin2hex(random_bytes(16));
     $hash = password_hash($temp, PASSWORD_BCRYPT);
     $id = uuid();
-    db()->prepare("INSERT INTO users (id, tenant_id, school_id, email, password_hash, full_name, role_code, status)
-                   VALUES (:id,:t,:s,:e,:h,:n,:r,'invited')")
+    db()->prepare("INSERT INTO users (id, tenant_id, school_id, email, password_hash, full_name, role_code, status, must_change_password)
+                   VALUES (:id,:t,:s,:e,:h,:n,:r,'invited',1)")
         ->execute([
             ':id' => $id, ':t' => $u['tenant_id'], ':s' => $u['school_id'],
-            ':e' => $email, ':h' => $hash, ':n' => $name, ':r' => $role,
+            ':e' => $email, ':h' => $hash, ':n' => str_limit($name, 120), ':r' => $role,
         ]);
     audit_log('USER_INVITED', 'user', $id, ['email' => $email, 'role' => $role]);
-    json_out(['id' => $id, 'temp_password' => $temp]);
+    json_out(['id' => $id, 'temp_password' => $temp, 'must_change_password' => true]);
 }
 
 if ($action === 'suspend') {
     require_method('POST');
     require_permission('user.manage');
     $d = body_json();
+    require_fields($d, ['id']);
+    if ($d['id'] === $u['id']) json_err('You cannot suspend your own account', 422);
     db()->prepare("UPDATE users SET status = 'suspended' WHERE id = :i AND tenant_id = :t")
         ->execute([':i' => $d['id'], ':t' => $u['tenant_id']]);
     invalidate_all_sessions($d['id']);
@@ -49,6 +54,7 @@ if ($action === 'activate') {
     require_method('POST');
     require_permission('user.manage');
     $d = body_json();
+    require_fields($d, ['id']);
     db()->prepare("UPDATE users SET status = 'active' WHERE id = :i AND tenant_id = :t")
         ->execute([':i' => $d['id'], ':t' => $u['tenant_id']]);
     audit_log('USER_ACTIVATED', 'user', $d['id']);
@@ -56,10 +62,12 @@ if ($action === 'activate') {
 }
 
 if ($action === 'roles') {
+    require_permission('user.manage');
     json_out(['roles' => db()->query("SELECT code, name FROM roles")->fetchAll()]);
 }
 
 if ($action === 'permissions') {
+    require_permission('user.manage');
     json_out(['permissions' => db()->query("SELECT code, description FROM permissions")->fetchAll()]);
 }
 

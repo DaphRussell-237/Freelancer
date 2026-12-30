@@ -1,0 +1,820 @@
+{
+  "checks": [
+    {
+      "name": "login: no demo cards",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "login: no \"Demo\" text",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "login: no guardian/attendance text",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "login: stats 24 tables / 3 roles / 26 permissions",
+      "ok": true,
+      "extra": "24\ndata tables,3\nroles,26\npermissions"
+    },
+    {
+      "name": "login: no overflow desktop",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "login: wrong password shows error",
+      "ok": true,
+      "extra": "Invalid email or password."
+    },
+    {
+      "name": "admin: on dashboard",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "admin: nav has Seat Bookings",
+      "ok": true,
+      "extra": "Overview | Live Map | Trips | Seat Bookings | Alerts 3 | Incidents | Buses | Drivers | Routes & Stops | Students | Reports | Audit Log | Users & Roles | Settings"
+    },
+    {
+      "name": "admin: nav has no Guardians/Attendance",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "roles: only ADM/DRV/STU",
+      "ok": true,
+      "extra": "ADM,DRV,STU"
+    },
+    {
+      "name": "perms: ADM 25, per-role total 33, 26 unique",
+      "ok": true,
+      "extra": "25 / 33 / 26"
+    },
+    {
+      "name": "admin: booking.manage perm",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "overview: seat stat cards",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "overview: no guardian/attendance wording",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "overview: no overflow",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "admin: all 14 views render cleanly, no guardian/attendance text, no overflow",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "users view: roles mention only Administrator/Driver/Student",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "students view: no Guardian/Attendance columns",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "settings: grace field present with default 3",
+      "ok": true,
+      "extra": "3"
+    },
+    {
+      "name": "settings: save grace 0.2 min",
+      "ok": true,
+      "extra": "0.2"
+    },
+    {
+      "name": "settings: save grace back to 3 min",
+      "ok": true,
+      "extra": "3"
+    },
+    {
+      "name": "bookings: seat map shows 40 seats (bus capacity)",
+      "ok": true,
+      "extra": "40"
+    },
+    {
+      "name": "bookings: trp-1 seed 2 reserved / 2 occupied / 36 available",
+      "ok": true,
+      "extra": "{\"r\":2,\"o\":2,\"a\":36}"
+    },
+    {
+      "name": "booking modal: eligible list = only students without an active seat (stu-7 expired, stu-16 none)",
+      "ok": true,
+      "extra": "stu-7,stu-16"
+    },
+    {
+      "name": "book: modal closed",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "book: stu-7 got a reserved seat (next free seat #3)",
+      "ok": true,
+      "extra": "{\"seat\":3,\"by\":\"Achieng Otieno\"}"
+    },
+    {
+      "name": "book: seat map now 3 reserved / 36 free... 37 available",
+      "ok": true,
+      "extra": "{\"r\":3,\"o\":2,\"a\":35}"
+    },
+    {
+      "name": "bookings table: statuses Reserve/Occupied/Expired rendered",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "bookings: no overflow",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "book: duplicate active booking rejected",
+      "ok": true,
+      "extra": "Grace Muthoni already holds seat 3 (reserved)."
+    },
+    {
+      "name": "book: student from another route rejected",
+      "ok": true,
+      "extra": "Brian Njeri is not assigned to this route."
+    },
+    {
+      "name": "release: confirm dialog opens",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "release: reservation cancelled, seat freed",
+      "ok": true,
+      "extra": "{\"status\":\"cancelled\",\"seat\":3,\"by\":\"Achieng Otieno\"}"
+    },
+    {
+      "name": "release: seat map back to 2 reserved / 2 occupied / 36 available",
+      "ok": true,
+      "extra": "{\"r\":2,\"o\":2,\"a\":36}"
+    },
+    {
+      "name": "table: Rebook button on cancelled row",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "rebook: modal preselects the student",
+      "ok": true,
+      "extra": "stu-7"
+    },
+    {
+      "name": "rebook: new reserved reservation on seat #3 (old cancelled/expired rows kept)",
+      "ok": true,
+      "extra": "reserved:3,cancelled:3,expired:3"
+    },
+    {
+      "name": "capacity: full bus rejects new booking with a clear error",
+      "ok": true,
+      "extra": "{\"availableBefore\":0,\"stats\":{\"capacity\":40,\"reserved\":38,\"occupied\":2,\"available\":0},\"extra\":{\"ok\":false,\"error\":\"No available seats on this trip — the bus is full.\"}}"
+    },
+    {
+      "name": "driver: default view My Trip",
+      "ok": true,
+      "extra": "my-trip"
+    },
+    {
+      "name": "driver: nav includes My Trip, none of bookings/users/settings/audit/reports",
+      "ok": true,
+      "extra": "overview,trips,students,my-trip"
+    },
+    {
+      "name": "driver: Amina (reserved, no arrival yet) Board disabled",
+      "ok": true,
+      "extra": "disabled=true"
+    },
+    {
+      "name": "driver: Record arrival button clicked",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "grace: arrival starts 3-min grace for Amina",
+      "ok": true,
+      "extra": "{\"gs\":true,\"ge\":\"2026-12-27T01:30:34.691Z\",\"mins\":3,\"arr\":true} left=179s"
+    },
+    {
+      "name": "driver: timeline shows Arrived + grace countdown",
+      "ok": true,
+      "extra": "Akwa Arrived 02:27 Grace 3:00"
+    },
+    {
+      "name": "driver: Amina Board enabled during grace",
+      "ok": true,
+      "extra": "{\"disabled\":false,\"label\":\"Board\",\"title\":\"\"}"
+    },
+    {
+      "name": "driver: stop timeline card explains grace period",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "arrival: duplicate arrival at same stop rejected",
+      "ok": true,
+      "extra": "Arrival at Akwa is already recorded."
+    },
+    {
+      "name": "driver: student without reservation cannot board (disabled + explanation)",
+      "ok": true,
+      "extra": "{\"found\":true,\"disabled\":true,\"text\":\"OB\\nOscar Barasa\\nNo reservation — cannot board a reserved seat\\nBoard\"}"
+    },
+    {
+      "name": "student: default view My Bus",
+      "ok": true,
+      "extra": "my-bus"
+    },
+    {
+      "name": "student: nav includes My Bus + Notifications, no admin items",
+      "ok": true,
+      "extra": "overview,live,trips,alerts,my-bus,notifications"
+    },
+    {
+      "name": "student: seat card shows Reserved + countdown + Board now button",
+      "ok": true,
+      "extra": "Your seat | Reserved → Occupied once you board · Available when not held | Reserved | Bus has arrived at Akwa — board within 2:56 | If you do not board before the timer ends, the reservation expires and the seat becomes "
+    },
+    {
+      "name": "student: Board now → seat Occupied",
+      "ok": true,
+      "extra": "{\"status\":\"occupied\",\"seat\":1,\"by\":\"Amina Njeri\",\"at\":true}"
+    },
+    {
+      "name": "student: seat card now shows Occupied",
+      "ok": true,
+      "extra": "Your seat | Reserved → Occupied once you board · Available when not held | Occupied | You boarded at Akwa — seat #1 is Occupied | This bus: 2 reserved · 3 occup"
+    },
+    {
+      "name": "student: blocked from admin booking view",
+      "ok": true,
+      "extra": "overview"
+    },
+    {
+      "name": "notifications: seat reserved / bus arrived / seat occupied sent to student",
+      "ok": true,
+      "extra": "Seat 1 occupied | Bus arrived at Akwa | Seat 40 reserved | Seat 39 reserved | Seat 38 reserved | Seat 37 reserved | Seat 36 reserved | Seat 35 reserved | Seat 3"
+    },
+    {
+      "name": "student: notifications view renders",
+      "ok": true,
+      "extra": "Your notifications\nArrival, approach and safety updates about your school bus\nMa"
+    },
+    {
+      "name": "driver: Amina now shown Occupied",
+      "ok": true,
+      "extra": "AN | Amina Njeri | Seat #1 · boarded 02:27 | Occupied | LA | Lilian Atieno | Seat #5 · boarded 02:17 | Occupied"
+    },
+    {
+      "name": "boarding: double board rejected",
+      "ok": true,
+      "extra": "Student has already boarded."
+    },
+    {
+      "name": "settings: grace 0.2 min saved for expiry test",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "grace: arrival at Parklands starts short grace (0.2 min) for stu-10",
+      "ok": true,
+      "extra": "{\"mins\":0.2,\"left\":11}"
+    },
+    {
+      "name": "expiry: reservation auto-expires after grace elapses (ticker)",
+      "ok": true,
+      "extra": "{\"status\":\"expired\",\"reason\":\"grace_period_elapsed\",\"expired\":true} after ~13s"
+    },
+    {
+      "name": "boarding: expired reservation cannot be boarded",
+      "ok": true,
+      "extra": "This seat is expired — there is no active reservation to board."
+    },
+    {
+      "name": "boarding: grace elapsed → rejected with message + reservation expired + seat freed",
+      "ok": true,
+      "extra": "{\"ok\":false,\"error\":\"The grace period has elapsed — this reservation expired and the seat is now available.\",\"status\":\"expired\",\"reason\":\"grace_period_elapsed\",\"avail\":22}"
+    },
+    {
+      "name": "driver: expired student shows Expired + seat available hint",
+      "ok": true,
+      "extra": "JK | James Kariuki | Seat #4 · expired — seat is available, rebook via admin | Expired"
+    },
+    {
+      "name": "bookings: expired row shows seat freed + Rebook",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "bookings: expired seat is Available again on the seat map (1 reserved / 3 occupied / 36 available)",
+      "ok": true,
+      "extra": "{\"r\":1,\"o\":3,\"a\":36}"
+    },
+    {
+      "name": "reassign: expired student (stu-10) is eligible again and can be reassigned",
+      "ok": true,
+      "extra": "stu-10,stu-16"
+    },
+    {
+      "name": "reassign: stu-10 rebooked onto the freed seat #4 (2 reserved again)",
+      "ok": true,
+      "extra": "expired:4,reserved:4"
+    },
+    {
+      "name": "reassign: seat map 2 reserved / 3 occupied / 35 available",
+      "ok": true,
+      "extra": "{\"r\":2,\"o\":3,\"a\":35}"
+    },
+    {
+      "name": "settings: grace restored to 3 min",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "audit: seat booking + grace + expiry actions logged",
+      "ok": true,
+      "extra": "CONFIG_UPDATED,SEAT_RESERVED,SIGNIN_SUCCESS,RESERVATION_EXPIRED,STOP_ARRIVAL,STUDENT_BOARDED,SEAT_RELEASED,STUDENT_ASSIGNED,ROUTE_CREATED,ALERT_ACKNOWLEDGED,TRIP_STARTED,INCIDENT_ACKNOWLEDGED,USER_SUSPENDED"
+    },
+    {
+      "name": "windows: morning 06:00–07:45 only",
+      "ok": true,
+      "extra": "{\"5:59\":null,\"6:00\":\"morning\",\"7:44\":\"morning\",\"7:45\":null,\"7:46\":null,\"14:59\":null,\"15:00\":\"evening\",\"16:49\":\"evening\",\"16:50\":null,\"23:59\":null}"
+    },
+    {
+      "name": "windows: evening 15:00–16:50 only",
+      "ok": true,
+      "extra": "{\"5:59\":null,\"6:00\":\"morning\",\"7:44\":\"morning\",\"7:45\":null,\"7:46\":null,\"14:59\":null,\"15:00\":\"evening\",\"16:49\":\"evening\",\"16:50\":null,\"23:59\":null}"
+    },
+    {
+      "name": "windows: countdowns to close/open",
+      "ok": true,
+      "extra": "{\"c\":60000,\"o\":1800000,\"e\":25200000,\"ec\":60000}"
+    },
+    {
+      "name": "student: has booking.book permission",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "student: book card present",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "student: both windows listed with times 06:00–07:45 and 15:00–16:50",
+      "ok": true,
+      "extra": " Morning · 06:00–07:45 | Closed | To school · Closed · opens 06:00 (in 3h 31m) |  Evening · 15:00–16:50 | Closed | From school · Closed · opens 15:00 (in 12h 31m)"
+    },
+    {
+      "name": "morning 07:00: window pill shows Open + closes countdown",
+      "ok": true,
+      "extra": "Book a seat | Morning 06:00–07:45 (to school) · Evening 15:00–16:50 (from school) | Booking open |  Morning · 06:00–07:45 | Open | To school · Open · closes in 45m 00s |  Evening · 15:00–16:50 | Closed | From school · Cl"
+    },
+    {
+      "name": "morning: assigned route shown as the only route option on the select",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "morning: existing confirmed reservation (Amina, seat #1) shown as protected — no seats pickable",
+      "ok": true,
+      "extra": "Book a seat | Morning 06:00–07:45 (to school) · Evening 15:00–16:50 (from school) | Booking open |  Morning · 06:00–07:45 | Open | To school · Open · closes in 45m 00s |  Evening · 15:00–16:50 | Closed | From school · Closed · opens 15:00 (in 8h 0m) | Assigned"
+    },
+    {
+      "name": "morning: own seat marked Yours on the seat map",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "morning: second seat for same journey rejected",
+      "ok": true,
+      "extra": "Amina Njeri already holds seat 1 (reserved)."
+    },
+    {
+      "name": "morning: booking on a route that is not the assigned route rejected",
+      "ok": true,
+      "extra": "Morning seats can only be booked on your assigned route."
+    },
+    {
+      "name": "morning: after release, available seats become selectable (37 free: 40 − 2 occupied − 1 reserved)",
+      "ok": true,
+      "extra": "37"
+    },
+    {
+      "name": "morning: confirmed seats (occupied #2, #5 and reserved #4) are NOT selectable",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "morning: selecting seat #3 shows confirm CTA",
+      "ok": true,
+      "extra": "Seat #3 selected on Akwa – Bonanjo Line\nConfirm to lock this seat — it becomes Reserved and protected for you.\nConfirm seat #3 / Confirm seat #3"
+    },
+    {
+      "name": "morning: self-booked seat #3 reserved via student (protected, booked_by Amina)",
+      "ok": true,
+      "extra": "{\"seat\":3,\"via\":\"student\",\"by\":\"Amina Njeri\",\"stop\":\"st-1-1\"}"
+    },
+    {
+      "name": "morning: card now shows seat #3 confirmed & protected",
+      "ok": true,
+      "extra": "Book a seat | Morning 06:00–07:45 (to school) · Evening 15:00–16:50 (from school) | Booking open |  Morning · 06:00–07:45 | Open | To school · Open · closes in 45m 00s |  Evening · 15:00–16:50 | Close"
+    },
+    {
+      "name": "student: “Your seat” card updated automatically (Reserved, seat #3)",
+      "ok": true,
+      "extra": "Your seat | Reserved → Occupied once you board · Available when not held | Reserved | Seat #3 is reserved for you at Akwa | When the driver records the bus arrival at your stop, yo"
+    },
+    {
+      "name": "morning 07:45: window closed automatically, no seat pickers, closed banner",
+      "ok": true,
+      "extra": "Book a seat | Morning 06:00–07:45 (to school) · Evening 15:00–16:50 (from school) | Booking closed |  Morning · 06:00–07:45 | Closed | To school · Closed · opens 06:00 (in 22h 15m) |  Evening · 15:00–16:50 | Closed | From school · Closed · opens 15:00 (in 7h 1"
+    },
+    {
+      "name": "morning 07:45: self-booking rejected at 07:45 (window_closed)",
+      "ok": true,
+      "extra": "Morning booking is closed — new bookings are only accepted between 06:00 and 07:45."
+    },
+    {
+      "name": "morning 07:44: still open (student without a morning seat sees selectable seats)",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "evening 15:00: window open + booking open badge",
+      "ok": true,
+      "extra": "Book a seat | Morning 06:00–07:45 (to school) · Evening 15:00–16:50 (from school) | Booking open |  Morning · 06:00–07:45 | Closed | To school · Closed · opens 06:00 (in 15h 0m) |  Evening · 15:00–16:50 | Open | From sch"
+    },
+    {
+      "name": "evening: student can choose route & bus (3 evening runs with live availability)",
+      "ok": true,
+      "extra": "Akwa – Bonanjo Line (PM) · LT 3456 GH · from 15:30 · 46 seats available || Deido – Makepe Line (PM) · LT 5678 CD · from 15:30 · 31 seats available || Yassa – Japoma Line (PM) · LT 9012 EF · from 15:30 · 24 seats available"
+    },
+    {
+      "name": "evening: trp-4 seat map — 2 protected reservations, 46 selectable of 48",
+      "ok": true,
+      "extra": "{\"free\":46,\"rsvd\":2,\"occ\":0,\"total\":48}"
+    },
+    {
+      "name": "evening: reserved seats (#1, #2) are not selectable/clickable for another student",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "evening: booking another student’s confirmed seat rejected (protected)",
+      "ok": true,
+      "extra": "Seat #1 is already taken — confirmed reservations are protected."
+    },
+    {
+      "name": "evening: seat #5 selected → confirm CTA",
+      "ok": true,
+      "extra": "Confirm seat #5"
+    },
+    {
+      "name": "evening: seat #5 reserved for Amina on trp-4 (self-booked, Westlands return stop st-4-5)",
+      "ok": true,
+      "extra": "{\"seat\":5,\"via\":\"student\",\"stop\":\"st-4-5\",\"stats\":{\"capacity\":48,\"reserved\":3,\"occupied\":0,\"available\":45}}"
+    },
+    {
+      "name": "evening: availability updated automatically (3 reserved / 45 available)",
+      "ok": true,
+      "extra": "{\"capacity\":48,\"reserved\":3,\"occupied\":0,\"available\":45}"
+    },
+    {
+      "name": "evening: card shows seat #5 confirmed & protected; grid shows seat 5 as Yours",
+      "ok": true,
+      "extra": "Book a seat | Morning 06:00–07:45 (to school) · Evening 15:00–16:50 (from school) | Booking open |  Morning · 06:00–07:45 | Closed | To school · Closed · opens 06:00 (in 15h 0m) |  Evening · 15:00–16:"
+    },
+    {
+      "name": "evening: switching to another bus shows “already hold seat #5” + View that bus",
+      "ok": true,
+      "extra": "Book a seat | Morning 06:00–07:45 (to school) · Evening 15:00–16:50 (from school) | Booking open |  Morning · 06:00–07:45 | Closed | To school · Closed · opens 06:00 (in 15h 0m) |  Evening · 15:00–16:50 | Open | From school · Open · closes in 1h 50m | Route & "
+    },
+    {
+      "name": "evening: second seat for the return journey rejected",
+      "ok": true,
+      "extra": "Amina Njeri already holds seat 5 on Akwa – Bonanjo Line (PM) for the evening journey."
+    },
+    {
+      "name": "evening: View that bus jumps back to the trip holding the seat",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "evening: seat booked elsewhere appears automatically (4 reserved · 44 available, no refresh)",
+      "ok": true,
+      "extra": " Morning · 06:00–07:45 Closed To school · Closed · opens 06:00 (in 15h 0m) Evening · 15:00–16:50 Open From school · Open · closes in 1h 50m Route & bus — evening return journey Akwa – Bonanjo Line (PM"
+    },
+    {
+      "name": "evening 16:49: still open",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "evening 16:50+: window closed automatically, no pickers, closed banner",
+      "ok": true,
+      "extra": "Book a seat | Morning 06:00–07:45 (to school) · Evening 15:00–16:50 (from school) | Booking closed |  Morning · 06:00–07:45 | Closed | To school · Closed · opens 06:00 (in 13h 5m) |  Evening · 15:00–16:50 | Closed | From school · Closed · opens 15:00 (in 22h 5m) | Route & bus — e"
+    },
+    {
+      "name": "evening after 16:50: self-booking rejected (window_closed)",
+      "ok": true,
+      "extra": "Evening booking is closed — new bookings are only accepted between 15:00 and 16:50."
+    },
+    {
+      "name": "evening: confirmed reservation remains protected after the window closes",
+      "ok": true,
+      "extra": "5"
+    },
+    {
+      "name": "settings: booking window fields default to 06:00 / 07:45 / 15:00 / 16:50",
+      "ok": true,
+      "extra": "{\"ms\":\"06:00\",\"me\":\"07:45\",\"es\":\"15:00\",\"ee\":\"16:50\"}"
+    },
+    {
+      "name": "settings: admin can change a window (morning end 08:00 → open at 07:50, closed at 08:01)",
+      "ok": true,
+      "extra": "{\"cfg\":\"08:00\",\"openAt750\":\"morning\",\"openAt801\":null}"
+    },
+    {
+      "name": "settings: window restored to 07:45",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "admin: manual booking is not blocked by student booking windows",
+      "ok": true,
+      "extra": "{\"ok\":true,\"seat\":3,\"via\":\"admin\"}"
+    },
+    {
+      "name": "admin bookings: self-booked seats appear on the evening trip with a self-booked badge",
+      "ok": true,
+      "extra": "{\"r\":4,\"o\":0,\"a\":44}"
+    },
+    {
+      "name": "admin bookings: how-it-works explains student self-booking windows",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "mobile: overview no overflow",
+      "ok": true,
+      "extra": "0"
+    },
+    {
+      "name": "mobile: bookings no overflow",
+      "ok": true,
+      "extra": "0"
+    },
+    {
+      "name": "mobile: seat grid reflows (>=5 cols in 375px)",
+      "ok": true,
+      "extra": "{\"cols\":5,\"w\":321,\"sw\":321}"
+    },
+    {
+      "name": "mobile: students no overflow",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "mobile: driver My Trip no overflow",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "mobile: student My Bus no overflow",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "student: seat card reflects latest state after window tests (Amina Reserved seat #3, 2 reserved · 2 occupied · 36 available)",
+      "ok": true,
+      "extra": "Your seat | Reserved → Occupied once you board · Available when not held | Reserved | Seat #3 is reserved for you at Akwa | When the driver records the bus arrival at your stop, you will have 3 minutes to board. | This b"
+    },
+    {
+      "name": "mobile: book card shows both windows + route & bus selector, no overflow",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "mobile: login no overflow",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "migration: stale data without reservations is rebuilt from the current seed",
+      "ok": true,
+      "extra": "{\"res\":true,\"ver\":5,\"savedVer\":5}"
+    },
+    {
+      "name": "migration: admin Seat Bookings renders on stale data (no render error, seat map + table present)",
+      "ok": true,
+      "extra": "Trip Akwa – Bonanjo Line · LT 1234 AB · To school (started) Deido – Makepe Line · LT 5678 CD · To school (started) Yassa – Japoma Line · LT 9012 EF · To school "
+    },
+    {
+      "name": "migration: partial data gets missing school fields and collections filled (and saved back)",
+      "ok": true,
+      "extra": "{\"win\":{\"morning\":{\"start\":\"06:00\",\"end\":\"07:45\"},\"evening\":{\"start\":\"15:00\",\"end\":\"16:50\"}},\"grace\":3,\"alerts\":true,\"prefs\":true,\"ver\":5,\"savedAlerts\":true}"
+    },
+    {
+      "name": "migration: settings view renders window fields after repair",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "migration: corrupt saved JSON falls back to a fresh seed",
+      "ok": true,
+      "extra": "{\"res\":true,\"trips\":6,\"ver\":5}"
+    },
+    {
+      "name": "migration: student Book a seat renders after data repair (windows + seat map, no render error)",
+      "ok": true,
+      "extra": "Book a seat Morning 06:00–07:45 (to school) · Evening 15:00–16:50 (from school) Booking closed Morning · 06:00–07:45 Closed To school · Closed · opens 06:00 (in"
+    },
+    {
+      "name": "douala: school located in Douala, Cameroon (lat 4.0268, lng 9.6928, tz Africa/Douala)",
+      "ok": true,
+      "extra": "{\"lat\":4.0268,\"lng\":9.6928,\"tz\":\"Africa/Douala\",\"city\":\"Douala\"}"
+    },
+    {
+      "name": "douala: every route stop is inside Douala and no Nairobi-era names remain",
+      "ok": true,
+      "extra": "Akwa – Bonanjo Line | Deido – Makepe Line | Yassa – Japoma Line | Akwa – Bonanjo Line (PM) | Deido – Makepe Line (PM) | Yassa – Japoma Line (PM)"
+    },
+    {
+      "name": "leaflet: vendored Leaflet is loaded (window.L)",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "student map: rendered by Leaflet on OpenStreetMap tiles (not the SVG fallback)",
+      "ok": true,
+      "extra": "{\"mode\":\"leaflet\",\"tiles\":6,\"host\":\"https://tile.openstreetmap.org/13/4316/4003.png\"}"
+    },
+    {
+      "name": "student map: centred on the route in Douala",
+      "ok": true,
+      "extra": "{\"lat\":4.037146054924722,\"lng\":9.691182371316268,\"zoom\":13.25}"
+    },
+    {
+      "name": "student map: route line, 4 Douala stop pins, school marker, 1 live bus",
+      "ok": true,
+      "extra": "{\"lines\":1,\"stops\":4,\"school\":1,\"buses\":1}"
+    },
+    {
+      "name": "student map: OpenStreetMap attribution + “Douala, Cameroon” pill shown",
+      "ok": true,
+      "extra": "© OpenStreetMap contributors · Routing OSRM / Bus on the road Douala, Cameroon"
+    },
+    {
+      "name": "student map: Douala neighbourhood labels visible (Akwa, Bonanjo, Bali, Bonapriso)",
+      "ok": true,
+      "extra": "4"
+    },
+    {
+      "name": "student map: map has real height on the page (not collapsed)",
+      "ok": true,
+      "extra": "322"
+    },
+    {
+      "name": "live map: Leaflet + OSM tiles rendered at full size",
+      "ok": true,
+      "extra": "{\"h\":440,\"w\":678,\"tiles\":12,\"offline\":false}"
+    },
+    {
+      "name": "live map: all of Douala in view (city centre, sensible zoom)",
+      "ok": true,
+      "extra": "{\"lat\":4.026400787981614,\"lng\":9.7567108087551,\"zoom\":12.5}"
+    },
+    {
+      "name": "live map: 3 moving buses + 12 Douala stop pins + school marker",
+      "ok": true,
+      "extra": "{\"buses\":3,\"stops\":12,\"school\":1}"
+    },
+    {
+      "name": "live map: header names Douala + OSM attribution + live pills",
+      "ok": true,
+      "extra": "Douala, Cameroon · OpenStreetMap · drag to pan · scroll or +/− to zoom · click a bus for details / 3 moving 3 open alerts Douala, Cameroon"
+    },
+    {
+      "name": "live map: + control zooms in",
+      "ok": true,
+      "extra": "12.5 → 13.5"
+    },
+    {
+      "name": "live map: ⌖ control fits all Douala routes again",
+      "ok": true,
+      "extra": "12.5 → 12.5"
+    },
+    {
+      "name": "live map: clicking a running trip focuses that bus on the Douala map",
+      "ok": true,
+      "extra": "{\"lat\":4.050807587525713,\"lng\":9.747871253351228,\"zoom\":14}"
+    },
+    {
+      "name": "live map: buses stay live-updated (markers still present after ticks)",
+      "ok": true,
+      "extra": "3 / before-x -18"
+    },
+    {
+      "name": "driver map: Leaflet map of the driver’s Douala route (4 stops, school, bus, Douala pill)",
+      "ok": true,
+      "extra": "{\"mode\":\"leaflet\",\"h\":300,\"stops\":4,\"school\":1,\"buses\":1,\"lat\":4.0368780637813675,\"lng\":9.691143035888674,\"pills\":\"Douala, Cameroon\"}"
+    },
+    {
+      "name": "driver map: centred on the route in Douala",
+      "ok": true,
+      "extra": "{\"lat\":4.0368780637813675,\"lng\":9.691143035888674}"
+    },
+    {
+      "name": "fallback: if Leaflet cannot load, the built-in SVG map still renders (offline-safe)",
+      "ok": true,
+      "extra": "true"
+    },
+    {
+      "name": "osm: SB.OSM module loaded with Nominatim + OSRM endpoints",
+      "ok": true,
+      "extra": "{\"has\":true,\"endpoints\":{\"nominatim\":\"https://nominatim.openstreetmap.org\",\"osrm\":\"https://router.project-osrm.org\"},\"inDouala\":true,\"inNairobi\":false}"
+    },
+    {
+      "name": "osm: search boundary keeps geocoding inside Douala",
+      "ok": true,
+      "extra": "{\"inDouala\":true,\"inNairobi\":false}"
+    },
+    {
+      "name": "osm: OSRM returns a real driving route between Douala stops (road points, legs, distance, duration)",
+      "ok": true,
+      "extra": "{\"ok\":true,\"pts\":175,\"legs\":2,\"dist\":4717,\"dur\":366}"
+    },
+    {
+      "name": "osm: route starts/ends at the requested Douala stops",
+      "ok": true,
+      "extra": "{\"first\":[4.05227,9.69666],\"last\":[4.02682,9.69276]}"
+    },
+    {
+      "name": "osm: OSRM result cached in localStorage; repeat call is served from cache (no new request)",
+      "ok": true,
+      "extra": "{\"cachedRoutes\":7,\"second\":175,\"cachedMs\":0}"
+    },
+    {
+      "name": "osm: bus position along a routed trip (progress 0.5) sits on the road geometry in Douala",
+      "ok": true,
+      "extra": "{\"lat\":4.025848020851089,\"lng\":9.693281583319129,\"index\":1,\"routed\":true}"
+    },
+    {
+      "name": "osm: simulated bus follows the OSRM road route and ETA uses the real road distance",
+      "ok": true,
+      "extra": "{\"routed\":true,\"pts\":257,\"busRouted\":true,\"busLat\":4.041230852954274,\"busLng\":9.691840617502981,\"eta\":9,\"roadM\":6268.826903647818}"
+    },
+    {
+      "name": "osm search: Add stop dialog includes the OpenStreetMap place search (input + Search button)",
+      "ok": true,
+      "extra": "{\"input\":true,\"btn\":true,\"badge\":true}"
+    },
+    {
+      "name": "osm search: Nominatim returns places in Douala for “Bonapriso”",
+      "ok": true,
+      "extra": "{\"n\":1,\"first\":{\"name\":\"Bonapriso\",\"lbl\":\"Bonapriso, Douala I, Communauté urbaine de Douala, Wouri, Littoral, Cameroon\"},\"msg\":\"1 result from OpenStreetMap — click one to use it:\"}"
+    },
+    {
+      "name": "osm search: clicking a result fills stop name + coordinates inside Douala",
+      "ok": true,
+      "extra": "{\"name\":\"Bonapriso\",\"lat\":4.02562,\"lng\":9.69302,\"time\":\"02:34\",\"msg\":\" Bonapriso — 4.02562, 9.69302 (filled from OpenStreetMap). You can still adjust the fields below.\"}"
+    },
+    {
+      "name": "osm routing: live map draws OSRM road geometry for all 6 Douala routes",
+      "ok": true,
+      "extra": "{\"routed\":\"6\",\"has\":true,\"paths\":6,\"maxPts\":231,\"busRouted\":true,\"attr\":\"© OpenStreetMap contributors · Routing OSRM\"}"
+    },
+    {
+      "name": "osm routing: live buses are placed on the routed road geometry",
+      "ok": true,
+      "extra": "true"
+    },
+    {
+      "name": "osm routing: attribution credits OpenStreetMap and OSRM routing",
+      "ok": true,
+      "extra": "© OpenStreetMap contributors · Routing OSRM"
+    }
+  ],
+  "errors": []
+}

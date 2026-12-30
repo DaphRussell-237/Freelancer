@@ -4,7 +4,7 @@ USE school_bus_tracker;
 SET FOREIGN_KEY_CHECKS = 0;
 
 -- ===== TENANCY =====
-CREATE TABLE tenants (
+CREATE TABLE IF NOT EXISTS tenants (
   id CHAR(36) PRIMARY KEY,
   name VARCHAR(120) NOT NULL,
   region VARCHAR(60) DEFAULT 'default',
@@ -12,58 +12,70 @@ CREATE TABLE tenants (
   created_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
 
-CREATE TABLE schools (
+CREATE TABLE IF NOT EXISTS schools (
   id CHAR(36) PRIMARY KEY,
   tenant_id CHAR(36) NOT NULL,
   name VARCHAR(120) NOT NULL,
   code VARCHAR(20) NOT NULL,
   timezone VARCHAR(60) DEFAULT 'UTC',
-  missed_boarding_notify TINYINT(1) DEFAULT 0,
   geofence_radius_m INT DEFAULT 80,
   dwell_seconds INT DEFAULT 20,
   stale_threshold_s INT DEFAULT 60,
   delay_threshold_min INT DEFAULT 10,
+  grace_period_minutes DECIMAL(4,1) DEFAULT 3.0,
+  -- Student self-service booking is open any time while the platform/school account is active;
+  -- there are no morning/evening booking windows. The morning/evening columns below are kept for
+  -- backward compatibility with existing databases and are ignored by api/bookings.php.
+  morning_booking_start TIME DEFAULT '06:00:00',
+  morning_booking_end TIME DEFAULT '07:40:00',
+  evening_booking_start TIME DEFAULT '16:00:00',
+  evening_booking_end TIME DEFAULT '17:00:00',
   quiet_hours_start TIME NULL,
   quiet_hours_end TIME NULL,
+  short_name VARCHAR(20) NULL,
+  city VARCHAR(80) DEFAULT 'Douala',
+  country VARCHAR(80) DEFAULT 'Cameroon',
+  address VARCHAR(200) NULL,
+  lat DECIMAL(10,7) NULL,
+  lng DECIMAL(10,7) NULL,
+  missed_boarding_notify TINYINT(1) DEFAULT 1,
   created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE CASCADE,
   UNIQUE KEY uq_school_code (tenant_id, code)
 );
 
 -- ===== IAM =====
-CREATE TABLE roles (
+-- Three roles only: Administrator, Driver and Student.
+CREATE TABLE IF NOT EXISTS roles (
   code VARCHAR(20) PRIMARY KEY,
   name VARCHAR(60) NOT NULL
 );
-INSERT INTO roles VALUES
-  ('SA','School Administrator'),('TA','Transportation Administrator'),
-  ('DSP','Dispatcher'),('DRV','Driver'),('PAR','Parent/Guardian'),
-  ('ITA','IT Administrator'),('AUD','Auditor'),('SUP','Support Agent');
+INSERT IGNORE INTO roles VALUES
+  ('ADM','Administrator'),('DRV','Driver'),('STU','Student');
 
-CREATE TABLE permissions (
+CREATE TABLE IF NOT EXISTS permissions (
   code VARCHAR(60) PRIMARY KEY,
   description VARCHAR(160) NOT NULL
 );
-INSERT INTO permissions VALUES
+INSERT IGNORE INTO permissions VALUES
   ('bus.view','View buses'),('bus.manage','Create/edit buses'),
   ('driver.view','View drivers'),('driver.manage','Create/edit drivers'),
   ('route.view','View routes'),('route.manage','Create/edit routes'),
   ('student.view','View students'),('student.manage','Create/edit students'),
-  ('guardian.view','View guardians'),('guardian.manage','Create/edit guardians'),
   ('trip.view','View trips'),('trip.manage','Start/end trips'),
+  ('booking.manage','Book and release student seats'),('booking.book','Book or cancel own seat at any time'),
   ('track.view','View live tracking'),('track.ingest','Ingest GPS'),
-  ('attendance.record','Record boarding/alighting'),
   ('incident.view','View incidents'),('incident.manage','Manage incidents'),
   ('alert.ack','Acknowledge alerts'),
   ('report.view','View reports'),('report.export','Export reports'),
   ('audit.view','View audit log'),
-  ('user.manage','Manage users'),('role.manage','Manage roles'),
+  ('user.manage','Manage users'),
   ('config.manage','Manage system config'),
   ('data.import','Import data'),('data.export','Export data'),
   ('consent.manage','Manage consent'),
   ('school.manage','Manage schools/tenants');
 
-CREATE TABLE role_permissions (
+CREATE TABLE IF NOT EXISTS role_permissions (
   role_code VARCHAR(20) NOT NULL,
   permission_code VARCHAR(60) NOT NULL,
   PRIMARY KEY (role_code, permission_code),
@@ -71,59 +83,26 @@ CREATE TABLE role_permissions (
   FOREIGN KEY (permission_code) REFERENCES permissions(code) ON DELETE CASCADE
 );
 
--- SA: read-mostly + policy oversight
-INSERT INTO role_permissions VALUES
-  ('SA','bus.view'),('SA','driver.view'),('SA','route.view'),
-  ('SA','student.view'),('SA','guardian.view'),('SA','trip.view'),
-  ('SA','track.view'),('SA','incident.view'),('SA','incident.manage'),
-  ('SA','report.view'),('SA','report.export'),('SA','audit.view'),
-  ('SA','alert.ack'),('SA','config.manage');
+-- ADM: full administration (all permissions except GPS ingestion)
+INSERT IGNORE INTO role_permissions VALUES
+  ('ADM','bus.view'),('ADM','bus.manage'),('ADM','driver.view'),('ADM','driver.manage'),
+  ('ADM','route.view'),('ADM','route.manage'),('ADM','student.view'),('ADM','student.manage'),
+  ('ADM','trip.view'),('ADM','trip.manage'),('ADM','booking.manage'),('ADM','booking.book'),('ADM','track.view'),
+  ('ADM','incident.view'),('ADM','incident.manage'),('ADM','alert.ack'),
+  ('ADM','report.view'),('ADM','report.export'),('ADM','audit.view'),
+  ('ADM','user.manage'),('ADM','config.manage'),('ADM','data.import'),('ADM','data.export'),
+  ('ADM','consent.manage'),('ADM','school.manage');
 
--- TA: full master data
-INSERT INTO role_permissions VALUES
-  ('TA','bus.view'),('TA','bus.manage'),('TA','driver.view'),('TA','driver.manage'),
-  ('TA','route.view'),('TA','route.manage'),('TA','student.view'),('TA','student.manage'),
-  ('TA','guardian.view'),('TA','guardian.manage'),('TA','trip.view'),('TA','track.view'),
-  ('TA','incident.view'),('TA','incident.manage'),('TA','report.view'),('TA','report.export'),
-  ('TA','config.manage'),('TA','data.import'),('TA','data.export'),
-  ('TA','consent.manage'),('TA','alert.ack');
-
--- DSP: live operations
-INSERT INTO role_permissions VALUES
-  ('DSP','bus.view'),('DSP','driver.view'),('DSP','route.view'),
-  ('DSP','student.view'),('DSP','guardian.view'),('DSP','trip.view'),
-  ('DSP','trip.manage'),('DSP','track.view'),('DSP','incident.view'),
-  ('DSP','incident.manage'),('DSP','alert.ack'),('DSP','report.view');
-
--- DRV: trip execution + attendance + SOS
-INSERT INTO role_permissions VALUES
+-- DRV: trip execution + GPS ingestion + incident reporting
+INSERT IGNORE INTO role_permissions VALUES
   ('DRV','trip.view'),('DRV','trip.manage'),('DRV','track.ingest'),
-  ('DRV','attendance.record'),('DRV','incident.manage'),('DRV','student.view');
+  ('DRV','incident.manage'),('DRV','student.view');
 
--- PAR: scoped view only
-INSERT INTO role_permissions VALUES
-  ('PAR','trip.view'),('PAR','track.view'),('PAR','student.view');
+-- STU: scoped view (own bus/trip) + self-service seat booking/cancellation at any time while active
+INSERT IGNORE INTO role_permissions VALUES
+  ('STU','trip.view'),('STU','track.view'),('STU','booking.book');
 
--- ITA: admin
-INSERT INTO role_permissions VALUES
-  ('ITA','user.manage'),('ITA','role.manage'),('ITA','config.manage'),
-  ('ITA','audit.view'),('ITA','report.view'),('ITA','report.export'),
-  ('ITA','bus.view'),('ITA','driver.view'),('ITA','trip.view'),
-  ('ITA','track.view'),('ITA','school.manage');
-
--- AUD: compliance read-only
-INSERT INTO role_permissions VALUES
-  ('AUD','audit.view'),('AUD','report.view'),('AUD','report.export'),
-  ('AUD','incident.view'),('AUD','student.view'),('AUD','trip.view'),
-  ('AUD','consent.manage');
-
--- SUP: scoped troubleshooting
-INSERT INTO role_permissions VALUES
-  ('SUP','bus.view'),('SUP','driver.view'),('SUP','trip.view'),
-  ('SUP','track.view'),('SUP','incident.view'),('SUP','report.view'),
-  ('SUP','guardian.view');
-
-CREATE TABLE users (
+CREATE TABLE IF NOT EXISTS users (
   id CHAR(36) PRIMARY KEY,
   tenant_id CHAR(36) NOT NULL,
   school_id CHAR(36) NULL,
@@ -134,6 +113,7 @@ CREATE TABLE users (
   phone VARCHAR(30) NULL,
   status ENUM('active','suspended','invited') DEFAULT 'active',
   mfa_enabled TINYINT(1) DEFAULT 0,
+  must_change_password TINYINT(1) DEFAULT 0,
   failed_attempts INT DEFAULT 0,
   locked_until DATETIME NULL,
   last_login DATETIME NULL,
@@ -145,7 +125,7 @@ CREATE TABLE users (
   INDEX idx_users_role (role_code)
 );
 
-CREATE TABLE sessions (
+CREATE TABLE IF NOT EXISTS sessions (
   token VARCHAR(128) PRIMARY KEY,
   user_id CHAR(36) NOT NULL,
   ip VARCHAR(45) NULL,
@@ -157,7 +137,7 @@ CREATE TABLE sessions (
 );
 
 -- ===== MASTER DATA =====
-CREATE TABLE buses (
+CREATE TABLE IF NOT EXISTS buses (
   id CHAR(36) PRIMARY KEY,
   school_id CHAR(36) NOT NULL,
   plate_no VARCHAR(20) NOT NULL,
@@ -172,7 +152,7 @@ CREATE TABLE buses (
   UNIQUE KEY uq_bus_plate (school_id, plate_no)
 );
 
-CREATE TABLE drivers (
+CREATE TABLE IF NOT EXISTS drivers (
   id CHAR(36) PRIMARY KEY,
   school_id CHAR(36) NOT NULL,
   user_id CHAR(36) NULL,
@@ -188,18 +168,19 @@ CREATE TABLE drivers (
   FOREIGN KEY (assigned_bus_id) REFERENCES buses(id) ON DELETE SET NULL
 );
 
-CREATE TABLE routes (
+CREATE TABLE IF NOT EXISTS routes (
   id CHAR(36) PRIMARY KEY,
   school_id CHAR(36) NOT NULL,
   name VARCHAR(120) NOT NULL,
   direction ENUM('to_school','from_school') DEFAULT 'to_school',
   geofence_radius_m INT DEFAULT 80,
   dwell_seconds INT DEFAULT 20,
+  color VARCHAR(9) DEFAULT '#2563eb',
   created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (school_id) REFERENCES schools(id) ON DELETE CASCADE
 );
 
-CREATE TABLE stops (
+CREATE TABLE IF NOT EXISTS stops (
   id CHAR(36) PRIMARY KEY,
   route_id CHAR(36) NOT NULL,
   name VARCHAR(120) NOT NULL,
@@ -211,42 +192,26 @@ CREATE TABLE stops (
   INDEX idx_stops_route_seq (route_id, sequence)
 );
 
-CREATE TABLE students (
+-- A student user account is linked through user_id (role STU).
+CREATE TABLE IF NOT EXISTS students (
   id CHAR(36) PRIMARY KEY,
   school_id CHAR(36) NOT NULL,
-  admission_no VARCHAR(40) NOT NULL,
+  user_id CHAR(36) NULL,
+  admission_no VARCHAR(40) NOT NULL, -- university matricule number (kept column name for API compatibility)
   full_name VARCHAR(120) NOT NULL,
-  rfid_tag VARCHAR(80) NULL,
-  qr_code VARCHAR(120) NULL,
+  grade TINYINT UNSIGNED NULL, -- legacy school grade; prefer study_level for university students
+  programme VARCHAR(120) NULL, -- e.g. BSc Computer Science, MBBS Medicine, LLB Law
+  study_level SMALLINT UNSIGNED NULL, -- university level/year: 100, 200, 300, 400, 500, 600 (NOT a school grade)
   status ENUM('active','inactive') DEFAULT 'active',
   consent_granted TINYINT(1) DEFAULT 0,
   created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (school_id) REFERENCES schools(id) ON DELETE CASCADE,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL,
   UNIQUE KEY uq_student_adm (school_id, admission_no),
-  INDEX idx_student_rfid (rfid_tag)
+  INDEX idx_student_user (user_id)
 );
 
-CREATE TABLE guardians (
-  id CHAR(36) PRIMARY KEY,
-  user_id CHAR(36) NULL,
-  full_name VARCHAR(120) NOT NULL,
-  phone VARCHAR(30) NULL,
-  email VARCHAR(160) NULL,
-  notification_opt_in TINYINT(1) DEFAULT 1,
-  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
-);
-
-CREATE TABLE student_guardians (
-  student_id CHAR(36) NOT NULL,
-  guardian_id CHAR(36) NOT NULL,
-  authorized_for_pickup TINYINT(1) DEFAULT 1,
-  PRIMARY KEY (student_id, guardian_id),
-  FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE,
-  FOREIGN KEY (guardian_id) REFERENCES guardians(id) ON DELETE CASCADE
-);
-
-CREATE TABLE student_assignments (
+CREATE TABLE IF NOT EXISTS student_assignments (
   id CHAR(36) PRIMARY KEY,
   student_id CHAR(36) NOT NULL,
   route_id CHAR(36) NOT NULL,
@@ -263,7 +228,7 @@ CREATE TABLE student_assignments (
   INDEX idx_assign_student (student_id, active)
 );
 
-CREATE TABLE consent_records (
+CREATE TABLE IF NOT EXISTS consent_records (
   id CHAR(36) PRIMARY KEY,
   student_id CHAR(36) NOT NULL,
   purpose VARCHAR(80) NOT NULL,
@@ -274,13 +239,14 @@ CREATE TABLE consent_records (
 );
 
 -- ===== TRIPS & TRACKING =====
-CREATE TABLE trips (
+CREATE TABLE IF NOT EXISTS trips (
   id CHAR(36) PRIMARY KEY,
   school_id CHAR(36) NOT NULL,
   route_id CHAR(36) NOT NULL,
   bus_id CHAR(36) NOT NULL,
   driver_id CHAR(36) NOT NULL,
   service_date DATE NOT NULL,
+  direction ENUM('to_school','from_school') DEFAULT 'to_school',
   status ENUM('scheduled','started','paused','completed','cancelled') DEFAULT 'scheduled',
   started_at DATETIME NULL,
   ended_at DATETIME NULL,
@@ -292,7 +258,7 @@ CREATE TABLE trips (
   INDEX idx_trips_status (status, service_date)
 );
 
-CREATE TABLE location_points (
+CREATE TABLE IF NOT EXISTS location_points (
   id BIGINT AUTO_INCREMENT PRIMARY KEY,
   trip_id CHAR(36) NOT NULL,
   recorded_at DATETIME NOT NULL,
@@ -305,7 +271,7 @@ CREATE TABLE location_points (
   INDEX idx_loc_trip_time (trip_id, recorded_at)
 );
 
-CREATE TABLE trip_events (
+CREATE TABLE IF NOT EXISTS trip_events (
   id BIGINT AUTO_INCREMENT PRIMARY KEY,
   trip_id CHAR(36) NOT NULL,
   type VARCHAR(40) NOT NULL,
@@ -316,37 +282,65 @@ CREATE TABLE trip_events (
   FOREIGN KEY (trip_id) REFERENCES trips(id) ON DELETE CASCADE
 );
 
-CREATE TABLE geofence_events (
+CREATE TABLE IF NOT EXISTS geofence_events (
   id BIGINT AUTO_INCREMENT PRIMARY KEY,
   trip_id CHAR(36) NOT NULL,
   stop_id CHAR(36) NULL,
   type ENUM('stop_arrival','stop_departure','school_arrival','route_deviation') NOT NULL,
   triggered_at DATETIME NOT NULL,
   dwell_seconds INT NULL,
+  lat DECIMAL(10,7) NULL,
+  lng DECIMAL(10,7) NULL,
   FOREIGN KEY (trip_id) REFERENCES trips(id) ON DELETE CASCADE,
+  FOREIGN KEY (stop_id) REFERENCES stops(id) ON DELETE SET NULL,
   INDEX idx_geo_trip (trip_id, triggered_at)
 );
 
-CREATE TABLE attendance_events (
+-- ===== SEAT BOOKING =====
+-- A seat is Reserved (booked by an admin for a student), Occupied (student boarded)
+-- or Available (no active reservation: capacity - reserved - occupied).
+-- When the driver records the bus arrival at a stop (geofence_events.stop_arrival),
+-- the grace window opens for that stop's reservations; boarding after grace_expires_at
+-- is rejected and the reservation is expired so the seat can be reassigned.
+-- Students may self-book (booked_via = 'student') or cancel their own reserved seat at any time
+-- while the platform/school account is active — there are no booking windows. Morning (to school)
+-- remains limited to the assigned route; evening (from school) may use any route/bus.
+-- A confirmed reservation (status reserved/occupied) is protected by the unique keys below.
+CREATE TABLE IF NOT EXISTS seat_reservations (
   id CHAR(36) PRIMARY KEY,
   trip_id CHAR(36) NOT NULL,
   student_id CHAR(36) NOT NULL,
-  stop_id CHAR(36) NULL,
-  event_type ENUM('board','alight') NOT NULL,
-  method ENUM('rfid','qr','manual') NOT NULL,
-  recorded_at DATETIME NOT NULL,
-  recorded_by CHAR(36) NULL,
-  override_reason VARCHAR(120) NULL,
-  duplicate_flag TINYINT(1) DEFAULT 0,
-  synced TINYINT(1) DEFAULT 1,
+  stop_id CHAR(36) NOT NULL,
+  seat_no INT NOT NULL,
+  status ENUM('reserved','occupied','expired','cancelled') DEFAULT 'reserved',
+  booked_by CHAR(36) NULL,
+  booked_via ENUM('admin','student') DEFAULT 'admin',
+  booked_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  grace_started_at DATETIME NULL,
+  grace_expires_at DATETIME NULL,
+  grace_minutes DECIMAL(4,1) NULL,
+  boarded_at DATETIME NULL,
+  boarded_by CHAR(36) NULL,
+  expired_at DATETIME NULL,
+  expired_reason ENUM('grace_elapsed','trip_ended') NULL,
+  cancelled_at DATETIME NULL,
+  cancelled_by CHAR(36) NULL,
+  active_seat_no INT GENERATED ALWAYS AS (IF(status IN ('reserved','occupied'), seat_no, NULL)) STORED,
+  active_student_id CHAR(36) GENERATED ALWAYS AS (IF(status IN ('reserved','occupied'), student_id, NULL)) STORED,
   FOREIGN KEY (trip_id) REFERENCES trips(id) ON DELETE CASCADE,
-  FOREIGN KEY (student_id) REFERENCES students(id),
-  FOREIGN KEY (stop_id) REFERENCES stops(id),
-  INDEX idx_att_trip_student (trip_id, student_id)
+  FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE,
+  FOREIGN KEY (stop_id) REFERENCES stops(id) ON DELETE CASCADE,
+  FOREIGN KEY (booked_by) REFERENCES users(id) ON DELETE SET NULL,
+  FOREIGN KEY (boarded_by) REFERENCES users(id) ON DELETE SET NULL,
+  FOREIGN KEY (cancelled_by) REFERENCES users(id) ON DELETE SET NULL,
+  UNIQUE KEY uq_res_trip_seat (trip_id, active_seat_no),
+  UNIQUE KEY uq_res_trip_student (trip_id, active_student_id),
+  INDEX idx_res_trip_status (trip_id, status),
+  INDEX idx_res_student (student_id)
 );
 
 -- ===== INCIDENTS & ALERTS =====
-CREATE TABLE incidents (
+CREATE TABLE IF NOT EXISTS incidents (
   id CHAR(36) PRIMARY KEY,
   trip_id CHAR(36) NULL,
   school_id CHAR(36) NOT NULL,
@@ -366,7 +360,7 @@ CREATE TABLE incidents (
   FOREIGN KEY (acknowledged_by) REFERENCES users(id) ON DELETE SET NULL
 );
 
-CREATE TABLE alerts (
+CREATE TABLE IF NOT EXISTS alerts (
   id CHAR(36) PRIMARY KEY,
   incident_id CHAR(36) NULL,
   trip_id CHAR(36) NULL,
@@ -387,10 +381,9 @@ CREATE TABLE alerts (
 );
 
 -- ===== NOTIFICATIONS =====
-CREATE TABLE notifications (
+CREATE TABLE IF NOT EXISTS notifications (
   id CHAR(36) PRIMARY KEY,
   recipient_user_id CHAR(36) NULL,
-  recipient_guardian_id CHAR(36) NULL,
   channel ENUM('push','email','sms','web') NOT NULL,
   event_type VARCHAR(60) NOT NULL,
   title VARCHAR(160) NOT NULL,
@@ -403,22 +396,13 @@ CREATE TABLE notifications (
   created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
   sent_at DATETIME NULL,
   FOREIGN KEY (recipient_user_id) REFERENCES users(id) ON DELETE CASCADE,
-  FOREIGN KEY (recipient_guardian_id) REFERENCES guardians(id) ON DELETE CASCADE,
+  FOREIGN KEY (related_trip_id) REFERENCES trips(id) ON DELETE SET NULL,
+  FOREIGN KEY (related_alert_id) REFERENCES alerts(id) ON DELETE SET NULL,
   INDEX idx_notif_status (status, created_at)
 );
 
-CREATE TABLE notification_preferences (
-  id CHAR(36) PRIMARY KEY,
-  guardian_id CHAR(36) NOT NULL,
-  event_type VARCHAR(60) NOT NULL,
-  channel ENUM('push','email','sms','web') NOT NULL,
-  enabled TINYINT(1) DEFAULT 1,
-  FOREIGN KEY (guardian_id) REFERENCES guardians(id) ON DELETE CASCADE,
-  UNIQUE KEY uq_np (guardian_id, event_type, channel)
-);
-
 -- ===== AUDIT =====
-CREATE TABLE audit_log (
+CREATE TABLE IF NOT EXISTS audit_log (
   id BIGINT AUTO_INCREMENT PRIMARY KEY,
   actor_user_id CHAR(36) NULL,
   actor_role VARCHAR(20) NULL,
@@ -434,7 +418,7 @@ CREATE TABLE audit_log (
 );
 
 -- ===== BUS DOCUMENTS (BR-11 / FR-12) =====
-CREATE TABLE document_expiry_alerts (
+CREATE TABLE IF NOT EXISTS document_expiry_alerts (
   id CHAR(36) PRIMARY KEY,
   entity_type ENUM('driver','bus') NOT NULL,
   entity_id CHAR(36) NOT NULL,
@@ -444,4 +428,237 @@ CREATE TABLE document_expiry_alerts (
   created_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
 
+CREATE TABLE IF NOT EXISTS password_reset_tokens (
+  id CHAR(36) PRIMARY KEY,
+  user_id CHAR(36) NOT NULL,
+  token_hash CHAR(64) NOT NULL,
+  expires_at DATETIME NOT NULL,
+  used_at DATETIME NULL,
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+  UNIQUE KEY uq_reset_hash (token_hash),
+  INDEX idx_reset_expiry (expires_at)
+);
+INSERT IGNORE INTO tenants (id, name, region, plan) VALUES ('11111111-1111-1111-1111-111111111111','Institut Universitaire du Golfe de Guinee','Littoral','standard');
+INSERT IGNORE INTO schools (id, tenant_id, name, code, timezone, short_name, city, country, address, lat, lng, geofence_radius_m, dwell_seconds, stale_threshold_s, delay_threshold_min, grace_period_minutes, morning_booking_start, morning_booking_end, evening_booking_start, evening_booking_end) VALUES ('22222222-2222-2222-2222-222222222222','11111111-1111-1111-1111-111111111111','Institut Universitaire du Golfe de Guinee','IUG','Africa/Douala','IUG','Douala','Cameroon','Ndokoti, PK8, Bassa - Douala 3rd Subdivision, BP 12 489 Douala',4.0419242,9.7542796,80,20,60,10,3.0,'06:00:00','07:40:00','16:00:00','17:00:00');
+INSERT IGNORE INTO users (id, tenant_id, school_id, email, password_hash, full_name, role_code, phone, status, must_change_password) VALUES ('33333333-3333-3333-3333-333333333333','11111111-1111-1111-1111-111111111111','22222222-2222-2222-2222-222222222222','admin@iug.cm','$2y$10$/i6XRoXmom2skFOd5KYZgOUJZ.INT77QDONdoV9gGfO7XSgzDhJLe','IUG Administrator','ADM','+237 650 000 000','active',1);
+INSERT IGNORE INTO routes (id, school_id, name, direction, color, geofence_radius_m, dwell_seconds) VALUES
+ ('r0000001-0000-0000-0000-000000000001','22222222-2222-2222-2222-222222222222','IUG Douala - Akwa Bonanjo Line','to_school','#2563eb',80,20),
+ ('r0000002-0000-0000-0000-000000000002','22222222-2222-2222-2222-222222222222','IUG Douala - Deido Makepe Line','to_school','#0891b2',70,15),
+ ('r0000003-0000-0000-0000-000000000003','22222222-2222-2222-2222-222222222222','IUG Douala - Yassa Japoma Line','to_school','#7c3aed',90,25),
+ ('r0000004-0000-0000-0000-000000000004','22222222-2222-2222-2222-222222222222','IUG Douala - Akwa Bonanjo Line (PM)','to_school','#d97706',80,20),
+ ('r0000005-0000-0000-0000-000000000005','22222222-2222-2222-2222-222222222222','IUG Douala - Deido Makepe Line (PM)','to_school','#0e7490',70,15),
+ ('r0000006-0000-0000-0000-000000000006','22222222-2222-2222-2222-222222222222','IUG Douala - Yassa Japoma Line (PM)','to_school','#6d28d9',90,25);
+INSERT IGNORE INTO stops (id, route_id, name, lat, lng, sequence, scheduled_time) VALUES
+ ('s0000011-0000-0000-0000-000000000011','r0000001-0000-0000-0000-000000000001','Akwa',4.0525400,9.6963300,1,'06:40:00'),
+ ('s0000012-0000-0000-0000-000000000012','r0000001-0000-0000-0000-000000000001','Bonanjo',4.0430200,9.6865000,2,'06:48:00'),
+ ('s0000013-0000-0000-0000-000000000013','r0000001-0000-0000-0000-000000000001','Bali',4.0399900,9.6930500,3,'06:56:00'),
+ ('s0000014-0000-0000-0000-000000000014','r0000001-0000-0000-0000-000000000001','Bonapriso',4.0256200,9.6930200,4,'07:02:00'),
+ ('s0000015-0000-0000-0000-000000000015','r0000001-0000-0000-0000-000000000001','IUG Campus Gate',4.0419242,9.7542796,5,'07:10:00'),
+ ('s0000021-0000-0000-0000-000000000021','r0000002-0000-0000-0000-000000000002','Deido',4.0637600,9.7151800,1,'06:35:00'),
+ ('s0000022-0000-0000-0000-000000000022','r0000002-0000-0000-0000-000000000002','Bepanda',4.0565400,9.7227200,2,'06:43:00'),
+ ('s0000023-0000-0000-0000-000000000023','r0000002-0000-0000-0000-000000000002','Makepe',4.0638100,9.7409600,3,'06:50:00'),
+ ('s0000024-0000-0000-0000-000000000024','r0000002-0000-0000-0000-000000000002','Ndokoti',4.0434300,9.7436800,4,'06:56:00'),
+ ('s0000025-0000-0000-0000-000000000025','r0000002-0000-0000-0000-000000000002','IUG Campus Gate',4.0419242,9.7542796,5,'07:05:00'),
+ ('s0000031-0000-0000-0000-000000000031','r0000003-0000-0000-0000-000000000003','Yassa',3.9913300,9.8103800,1,'06:30:00'),
+ ('s0000032-0000-0000-0000-000000000032','r0000003-0000-0000-0000-000000000003','Japoma',4.0323300,9.8226900,2,'06:38:00'),
+ ('s0000033-0000-0000-0000-000000000033','r0000003-0000-0000-0000-000000000003','Logbaba',4.0328500,9.7603200,3,'06:46:00'),
+ ('s0000034-0000-0000-0000-000000000034','r0000003-0000-0000-0000-000000000003','Cite des Palmiers',4.0542700,9.7640600,4,'06:53:00'),
+ ('s0000035-0000-0000-0000-000000000035','r0000003-0000-0000-0000-000000000003','IUG Campus Gate',4.0419242,9.7542796,5,'07:00:00'),
+ ('s0000041-0000-0000-0000-000000000041','r0000004-0000-0000-0000-000000000004','Akwa',4.0525400,9.6963300,1,'16:00:00'),
+ ('s0000042-0000-0000-0000-000000000042','r0000004-0000-0000-0000-000000000004','Bonanjo',4.0430200,9.6865000,2,'16:08:00'),
+ ('s0000043-0000-0000-0000-000000000043','r0000004-0000-0000-0000-000000000004','Bali',4.0399900,9.6930500,3,'16:16:00'),
+ ('s0000044-0000-0000-0000-000000000044','r0000004-0000-0000-0000-000000000004','Bonapriso',4.0256200,9.6930200,4,'16:22:00'),
+ ('s0000045-0000-0000-0000-000000000045','r0000004-0000-0000-0000-000000000004','IUG Campus Gate',4.0419242,9.7542796,5,'16:30:00'),
+ ('s0000051-0000-0000-0000-000000000051','r0000005-0000-0000-0000-000000000005','Deido',4.0637600,9.7151800,1,'16:00:00'),
+ ('s0000052-0000-0000-0000-000000000052','r0000005-0000-0000-0000-000000000005','Bepanda',4.0565400,9.7227200,2,'16:03:00'),
+ ('s0000053-0000-0000-0000-000000000053','r0000005-0000-0000-0000-000000000005','Makepe',4.0638100,9.7409600,3,'16:10:00'),
+ ('s0000054-0000-0000-0000-000000000054','r0000005-0000-0000-0000-000000000005','Ndokoti',4.0434300,9.7436800,4,'16:16:00'),
+ ('s0000055-0000-0000-0000-000000000055','r0000005-0000-0000-0000-000000000005','IUG Campus Gate',4.0419242,9.7542796,5,'16:25:00'),
+ ('s0000061-0000-0000-0000-000000000061','r0000006-0000-0000-0000-000000000006','Yassa',3.9913300,9.8103800,1,'16:00:00'),
+ ('s0000062-0000-0000-0000-000000000062','r0000006-0000-0000-0000-000000000006','Japoma',4.0323300,9.8226900,2,'16:08:00'),
+ ('s0000063-0000-0000-0000-000000000063','r0000006-0000-0000-0000-000000000006','Logbaba',4.0328500,9.7603200,3,'16:16:00'),
+ ('s0000064-0000-0000-0000-000000000064','r0000006-0000-0000-0000-000000000006','Cite des Palmiers',4.0542700,9.7640600,4,'16:23:00'),
+ ('s0000065-0000-0000-0000-000000000065','r0000006-0000-0000-0000-000000000006','IUG Campus Gate',4.0419242,9.7542796,5,'16:30:00');
+
+-- ===== DEMO DATA (merged from the former seed_demo_data.php) =====
+-- Logins: admin@iug.cm / admin123 (ADM, must change password on first login)
+--         driver@iug.cm .. driver5@iug.cm / driver123 (DRV), student@iug.cm / student123 (STU)
+UPDATE schools SET quiet_hours_start='21:00:00', quiet_hours_end='05:30:00', missed_boarding_notify=1 WHERE id='22222222-2222-2222-2222-222222222222';
+INSERT IGNORE INTO buses (id,school_id,plate_no,capacity,model,gps_device_id,status,insurance_expiry,inspection_expiry) VALUES
+('b0000001-0000-0000-0000-000000000001','22222222-2222-2222-2222-222222222222','LT 1234 AB',40,'Volvo 9400','GPS-1001','active','2027-03-31','2027-01-15'),
+('b0000002-0000-0000-0000-000000000002','22222222-2222-2222-2222-222222222222','LT 5678 CD',33,'Isuzu FRR','GPS-1002','active','2027-06-30','2026-12-28'),
+('b0000003-0000-0000-0000-000000000003','22222222-2222-2222-2222-222222222222','LT 9012 EF',26,'Toyota Coaster','GPS-1003','active','2027-02-14','2027-04-02'),
+('b0000004-0000-0000-0000-000000000004','22222222-2222-2222-2222-222222222222','LT 3456 GH',48,'Mercedes OH 1626','GPS-1004','active','2026-12-27','2027-05-20'),
+('b0000005-0000-0000-0000-000000000005','22222222-2222-2222-2222-222222222222','LT 7890 IJ',33,'Isuzu NQR','GPS-1005','maintenance','2027-08-11','2027-08-11');
+INSERT IGNORE INTO users (id,tenant_id,school_id,email,password_hash,full_name,role_code,phone,status,must_change_password) VALUES
+('44444444-4444-4444-4444-444444444444','11111111-1111-1111-1111-111111111111','22222222-2222-2222-2222-222222222222','driver@iug.cm','$2y$10$6tJzBUaTCzcKsQ7dnUz5PuWLRSwmXwn1lWZ1VL6s6UlnNODVDHa7q','Peter Kamau','DRV','+237 677 001 101','active',0),
+('55555555-5555-5555-5555-555555555555','11111111-1111-1111-1111-111111111111','22222222-2222-2222-2222-222222222222','student@iug.cm','$2y$10$zl9dNEV7MTWnfp8isQsZ.OipdAbWrZe4jLxYOKDX9ZtgtQz6Ch4NS','Amina Njeri','STU','+237 690 555 010','active',0),
+('44444442-4444-4444-4444-444444444444','11111111-1111-1111-1111-111111111111','22222222-2222-2222-2222-222222222222','driver2@iug.cm','$2y$10$6tJzBUaTCzcKsQ7dnUz5PuWLRSwmXwn1lWZ1VL6s6UlnNODVDHa7q','John Omondi','DRV','+237 677 001 102','active',0),
+('44444443-4444-4444-4444-444444444444','11111111-1111-1111-1111-111111111111','22222222-2222-2222-2222-222222222222','driver3@iug.cm','$2y$10$6tJzBUaTCzcKsQ7dnUz5PuWLRSwmXwn1lWZ1VL6s6UlnNODVDHa7q','Faith Mutua','DRV','+237 677 001 103','active',0),
+('44444446-4444-4444-4444-444444444444','11111111-1111-1111-1111-111111111111','22222222-2222-2222-2222-222222222222','driver4@iug.cm','$2y$10$6tJzBUaTCzcKsQ7dnUz5PuWLRSwmXwn1lWZ1VL6s6UlnNODVDHa7q','Samuel Kiptoo','DRV','+237 677 001 104','active',0),
+('44444445-4444-4444-4444-444444444444','11111111-1111-1111-1111-111111111111','22222222-2222-2222-2222-222222222222','driver5@iug.cm','$2y$10$6tJzBUaTCzcKsQ7dnUz5PuWLRSwmXwn1lWZ1VL6s6UlnNODVDHa7q','Rose Achieng','DRV','+237 677 001 105','active',0);
+INSERT IGNORE INTO drivers (id,school_id,user_id,full_name,phone,license_no,license_expiry,assigned_bus_id,status) VALUES
+('d0000001-0000-0000-0000-000000000001','22222222-2222-2222-2222-222222222222','44444444-4444-4444-4444-444444444444','Peter Kamau','+237 677 001 101','DL-2291-CM','2028-04-12','b0000001-0000-0000-0000-000000000001','active'),
+('d0000002-0000-0000-0000-000000000002','22222222-2222-2222-2222-222222222222','44444442-4444-4444-4444-444444444444','John Omondi','+237 677 001 102','DL-8812-CM','2027-09-03','b0000002-0000-0000-0000-000000000002','active'),
+('d0000003-0000-0000-0000-000000000003','22222222-2222-2222-2222-222222222222','44444443-4444-4444-4444-444444444444','Faith Mutua','+237 677 001 103','DL-3320-CM','2026-12-31','b0000003-0000-0000-0000-000000000003','active'),
+('d0000004-0000-0000-0000-000000000004','22222222-2222-2222-2222-222222222222','44444446-4444-4444-4444-444444444444','Samuel Kiptoo','+237 677 001 104','DL-4471-CM','2028-11-19','b0000004-0000-0000-0000-000000000004','active'),
+('d0000005-0000-0000-0000-000000000005','22222222-2222-2222-2222-222222222222','44444445-4444-4444-4444-444444444444','Rose Achieng','+237 677 001 105','DL-7754-CM','2027-01-08',NULL,'inactive');
+INSERT IGNORE INTO students (id,school_id,user_id,admission_no,full_name,grade,programme,study_level,status,consent_granted) VALUES
+('s7000001-0000-0000-0000-000000000701','22222222-2222-2222-2222-222222222222','55555555-5555-5555-5555-555555555555','IUG-2026001','Amina Njeri',1,'BSc Computer Science',200,'active',1), 
+('s7000002-0000-0000-0000-000000000702','22222222-2222-2222-2222-222222222222',NULL,'IUG-2026002','Brian Njeri',2,'BSc Nursing',200,'active',1), 
+('s7000003-0000-0000-0000-000000000703','22222222-2222-2222-2222-222222222222',NULL,'IUG-2026003','Cynthia Wairimu',3,'BBa Business Administration',300,'active',1), 
+('s7000004-0000-0000-0000-000000000704','22222222-2222-2222-2222-222222222222',NULL,'IUG-2026004','David Ochieng',4,'BSc Computer Science',100,'active',1), 
+('s7000005-0000-0000-0000-000000000705','22222222-2222-2222-2222-222222222222',NULL,'IUG-2026005','Esther Wambui',5,'LLB Law',400,'active',1), 
+('s7000006-0000-0000-0000-000000000706','22222222-2222-2222-2222-222222222222',NULL,'IUG-2026006','Felix Otieno',6,'MBBS Medicine',300,'active',0), 
+('s7000007-0000-0000-0000-000000000707','22222222-2222-2222-2222-222222222222',NULL,'IUG-2026007','Grace Muthoni',1,'BEng Civil Engineering',200,'active',1), 
+('s7000008-0000-0000-0000-000000000708','22222222-2222-2222-2222-222222222222',NULL,'IUG-2026008','Hassan Ali',2,'BSc Mass Communication',100,'active',1), 
+('s7000009-0000-0000-0000-000000000709','22222222-2222-2222-2222-222222222222',NULL,'IUG-2026009','Irene Chebet',3,'MSc Computer Science',500,'active',1), 
+('s7000010-0000-0000-0000-000000000710','22222222-2222-2222-2222-222222222222',NULL,'IUG-2026010','James Kariuki',4,'BSc Nursing',100,'active',1), 
+('s7000011-0000-0000-0000-000000000711','22222222-2222-2222-2222-222222222222',NULL,'IUG-2026011','Joyce Auma',5,'BBa Business Administration',200,'active',1), 
+('s7000012-0000-0000-0000-000000000712','22222222-2222-2222-2222-222222222222',NULL,'IUG-2026012','Kevin Njoroge',6,'BSc Computer Science',300,'active',1), 
+('s7000013-0000-0000-0000-000000000713','22222222-2222-2222-2222-222222222222',NULL,'IUG-2026013','Lilian Atieno',1,'BEng Civil Engineering',400,'active',0), 
+('s7000014-0000-0000-0000-000000000714','22222222-2222-2222-2222-222222222222',NULL,'IUG-2026014','Michael Mwangi',2,'LLB Law',200,'active',1), 
+('s7000015-0000-0000-0000-000000000715','22222222-2222-2222-2222-222222222222',NULL,'IUG-2026015','Nancy Wanjiru',3,'MBBS Medicine',100,'active',1), 
+('s7000016-0000-0000-0000-000000000716','22222222-2222-2222-2222-222222222222',NULL,'IUG-2026016','Oscar Barasa',4,'BSc Mass Communication',300,'active',1), 
+('s7000017-0000-0000-0000-000000000717','22222222-2222-2222-2222-222222222222',NULL,'IUG-2026017','Purity Mueni',5,'BSc Computer Science',400,'active',1), 
+('s7000018-0000-0000-0000-000000000718','22222222-2222-2222-2222-222222222222',NULL,'IUG-2026018','Victor Kiprop',6,'BSc Nursing',300,'active',1);
+('a0000101-0000-0000-0000-000000000101','s7000001-0000-0000-0000-000000000701','r0000004-0000-0000-0000-000000000004','s0000041-0000-0000-0000-000000000041','b0000001-0000-0000-0000-000000000001','to_school',DATE_SUB(CURDATE(),INTERVAL 30 DAY),1),
+('a0000002-0000-0000-0000-000000000002','s7000002-0000-0000-0000-000000000702','r0000002-0000-0000-0000-000000000002','s0000022-0000-0000-0000-000000000022','b0000002-0000-0000-0000-000000000002','to_school',DATE_SUB(CURDATE(),INTERVAL 30 DAY),1),
+('a0000102-0000-0000-0000-000000000102','s7000002-0000-0000-0000-000000000702','r0000005-0000-0000-0000-000000000005','s0000052-0000-0000-0000-000000000052','b0000002-0000-0000-0000-000000000002','to_school',DATE_SUB(CURDATE(),INTERVAL 30 DAY),1),
+('a0000003-0000-0000-0000-000000000003','s7000003-0000-0000-0000-000000000703','r0000003-0000-0000-0000-000000000003','s0000033-0000-0000-0000-000000000033','b0000003-0000-0000-0000-000000000003','to_school',DATE_SUB(CURDATE(),INTERVAL 30 DAY),1),
+('a0000103-0000-0000-0000-000000000103','s7000003-0000-0000-0000-000000000703','r0000006-0000-0000-0000-000000000006','s0000063-0000-0000-0000-000000000063','b0000003-0000-0000-0000-000000000003','to_school',DATE_SUB(CURDATE(),INTERVAL 30 DAY),1),
+('a0000004-0000-0000-0000-000000000004','s7000004-0000-0000-0000-000000000704','r0000001-0000-0000-0000-000000000001','s0000014-0000-0000-0000-000000000014','b0000001-0000-0000-0000-000000000001','to_school',DATE_SUB(CURDATE(),INTERVAL 30 DAY),1),
+('a0000104-0000-0000-0000-000000000104','s7000004-0000-0000-0000-000000000704','r0000004-0000-0000-0000-000000000004','s0000044-0000-0000-0000-000000000044','b0000001-0000-0000-0000-000000000001','to_school',DATE_SUB(CURDATE(),INTERVAL 30 DAY),1),
+('a0000005-0000-0000-0000-000000000005','s7000005-0000-0000-0000-000000000705','r0000002-0000-0000-0000-000000000002','s0000021-0000-0000-0000-000000000021','b0000002-0000-0000-0000-000000000002','to_school',DATE_SUB(CURDATE(),INTERVAL 30 DAY),1),
+('a0000105-0000-0000-0000-000000000105','s7000005-0000-0000-0000-000000000705','r0000005-0000-0000-0000-000000000005','s0000051-0000-0000-0000-000000000051','b0000002-0000-0000-0000-000000000002','to_school',DATE_SUB(CURDATE(),INTERVAL 30 DAY),1),
+('a0000006-0000-0000-0000-000000000006','s7000006-0000-0000-0000-000000000706','r0000003-0000-0000-0000-000000000003','s0000032-0000-0000-0000-000000000032','b0000003-0000-0000-0000-000000000003','to_school',DATE_SUB(CURDATE(),INTERVAL 30 DAY),1),
+('a0000106-0000-0000-0000-000000000106','s7000006-0000-0000-0000-000000000706','r0000006-0000-0000-0000-000000000006','s0000062-0000-0000-0000-000000000062','b0000003-0000-0000-0000-000000000003','to_school',DATE_SUB(CURDATE(),INTERVAL 30 DAY),1),
+('a0000007-0000-0000-0000-000000000007','s7000007-0000-0000-0000-000000000707','r0000001-0000-0000-0000-000000000001','s0000013-0000-0000-0000-000000000013','b0000001-0000-0000-0000-000000000001','to_school',DATE_SUB(CURDATE(),INTERVAL 30 DAY),1),
+('a0000107-0000-0000-0000-000000000107','s7000007-0000-0000-0000-000000000707','r0000004-0000-0000-0000-000000000004','s0000043-0000-0000-0000-000000000043','b0000001-0000-0000-0000-000000000001','to_school',DATE_SUB(CURDATE(),INTERVAL 30 DAY),1),
+('a0000008-0000-0000-0000-000000000008','s7000008-0000-0000-0000-000000000708','r0000002-0000-0000-0000-000000000002','s0000024-0000-0000-0000-000000000024','b0000002-0000-0000-0000-000000000002','to_school',DATE_SUB(CURDATE(),INTERVAL 30 DAY),1),
+('a0000108-0000-0000-0000-000000000108','s7000008-0000-0000-0000-000000000708','r0000005-0000-0000-0000-000000000005','s0000054-0000-0000-0000-000000000054','b0000002-0000-0000-0000-000000000002','to_school',DATE_SUB(CURDATE(),INTERVAL 30 DAY),1),
+('a0000009-0000-0000-0000-000000000009','s7000009-0000-0000-0000-000000000709','r0000003-0000-0000-0000-000000000003','s0000031-0000-0000-0000-000000000031','b0000003-0000-0000-0000-000000000003','to_school',DATE_SUB(CURDATE(),INTERVAL 30 DAY),1),
+('a0000109-0000-0000-0000-000000000109','s7000009-0000-0000-0000-000000000709','r0000006-0000-0000-0000-000000000006','s0000061-0000-0000-0000-000000000061','b0000003-0000-0000-0000-000000000003','to_school',DATE_SUB(CURDATE(),INTERVAL 30 DAY),1),
+('a0000010-0000-0000-0000-000000000010','s7000010-0000-0000-0000-000000000710','r0000001-0000-0000-0000-000000000001','s0000012-0000-0000-0000-000000000012','b0000001-0000-0000-0000-000000000001','to_school',DATE_SUB(CURDATE(),INTERVAL 30 DAY),1),
+('a0000110-0000-0000-0000-000000000110','s7000010-0000-0000-0000-000000000710','r0000004-0000-0000-0000-000000000004','s0000042-0000-0000-0000-000000000042','b0000001-0000-0000-0000-000000000001','to_school',DATE_SUB(CURDATE(),INTERVAL 30 DAY),1),
+('a0000011-0000-0000-0000-000000000011','s7000011-0000-0000-0000-000000000711','r0000002-0000-0000-0000-000000000002','s0000023-0000-0000-0000-000000000023','b0000002-0000-0000-0000-000000000002','to_school',DATE_SUB(CURDATE(),INTERVAL 30 DAY),1),
+('a0000111-0000-0000-0000-000000000111','s7000011-0000-0000-0000-000000000711','r0000005-0000-0000-0000-000000000005','s0000053-0000-0000-0000-000000000053','b0000002-0000-0000-0000-000000000002','to_school',DATE_SUB(CURDATE(),INTERVAL 30 DAY),1),
+('a0000012-0000-0000-0000-000000000012','s7000012-0000-0000-0000-000000000712','r0000003-0000-0000-0000-000000000003','s0000034-0000-0000-0000-000000000034','b0000003-0000-0000-0000-000000000003','to_school',DATE_SUB(CURDATE(),INTERVAL 30 DAY),1),
+('a0000112-0000-0000-0000-000000000112','s7000012-0000-0000-0000-000000000712','r0000006-0000-0000-0000-000000000006','s0000064-0000-0000-0000-000000000064','b0000003-0000-0000-0000-000000000003','to_school',DATE_SUB(CURDATE(),INTERVAL 30 DAY),1),
+('a0000013-0000-0000-0000-000000000013','s7000013-0000-0000-0000-000000000713','r0000001-0000-0000-0000-000000000001','s0000011-0000-0000-0000-000000000011','b0000001-0000-0000-0000-000000000001','to_school',DATE_SUB(CURDATE(),INTERVAL 30 DAY),1),
+('a0000113-0000-0000-0000-000000000113','s7000013-0000-0000-0000-000000000713','r0000004-0000-0000-0000-000000000004','s0000041-0000-0000-0000-000000000041','b0000001-0000-0000-0000-000000000001','to_school',DATE_SUB(CURDATE(),INTERVAL 30 DAY),1),
+('a0000014-0000-0000-0000-000000000014','s7000014-0000-0000-0000-000000000714','r0000002-0000-0000-0000-000000000002','s0000022-0000-0000-0000-000000000022','b0000002-0000-0000-0000-000000000002','to_school',DATE_SUB(CURDATE(),INTERVAL 30 DAY),1),
+('a0000114-0000-0000-0000-000000000114','s7000014-0000-0000-0000-000000000714','r0000005-0000-0000-0000-000000000005','s0000052-0000-0000-0000-000000000052','b0000002-0000-0000-0000-000000000002','to_school',DATE_SUB(CURDATE(),INTERVAL 30 DAY),1),
+('a0000015-0000-0000-0000-000000000015','s7000015-0000-0000-0000-000000000715','r0000003-0000-0000-0000-000000000003','s0000033-0000-0000-0000-000000000033','b0000003-0000-0000-0000-000000000003','to_school',DATE_SUB(CURDATE(),INTERVAL 30 DAY),1),
+('a0000115-0000-0000-0000-000000000115','s7000015-0000-0000-0000-000000000715','r0000006-0000-0000-0000-000000000006','s0000063-0000-0000-0000-000000000063','b0000003-0000-0000-0000-000000000003','to_school',DATE_SUB(CURDATE(),INTERVAL 30 DAY),1),
+('a0000016-0000-0000-0000-000000000016','s7000016-0000-0000-0000-000000000716','r0000001-0000-0000-0000-000000000001','s0000014-0000-0000-0000-000000000014','b0000001-0000-0000-0000-000000000001','to_school',DATE_SUB(CURDATE(),INTERVAL 30 DAY),1),
+('a0000116-0000-0000-0000-000000000116','s7000016-0000-0000-0000-000000000716','r0000004-0000-0000-0000-000000000004','s0000044-0000-0000-0000-000000000044','b0000001-0000-0000-0000-000000000001','to_school',DATE_SUB(CURDATE(),INTERVAL 30 DAY),1),
+('a0000017-0000-0000-0000-000000000017','s7000017-0000-0000-0000-000000000717','r0000002-0000-0000-0000-000000000002','s0000021-0000-0000-0000-000000000021','b0000002-0000-0000-0000-000000000002','to_school',DATE_SUB(CURDATE(),INTERVAL 30 DAY),1),
+('a0000117-0000-0000-0000-000000000117','s7000017-0000-0000-0000-000000000717','r0000005-0000-0000-0000-000000000005','s0000051-0000-0000-0000-000000000051','b0000002-0000-0000-0000-000000000002','to_school',DATE_SUB(CURDATE(),INTERVAL 30 DAY),1),
+('a0000018-0000-0000-0000-000000000018','s7000018-0000-0000-0000-000000000718','r0000003-0000-0000-0000-000000000003','s0000032-0000-0000-0000-000000000032','b0000003-0000-0000-0000-000000000003','to_school',DATE_SUB(CURDATE(),INTERVAL 30 DAY),1),
+('a0000118-0000-0000-0000-000000000118','s7000018-0000-0000-0000-000000000718','r0000006-0000-0000-0000-000000000006','s0000062-0000-0000-0000-000000000062','b0000003-0000-0000-0000-000000000003','to_school',DATE_SUB(CURDATE(),INTERVAL 30 DAY),1);
+INSERT IGNORE INTO consent_records (id,student_id,purpose,method,granted_by,granted_at) VALUES
+('c0000001-0000-0000-0000-000000000001','s7000001-0000-0000-0000-000000000701','location_tracking','enrollment_form','IUG Administrator',DATE_SUB(NOW(), INTERVAL 6000 MINUTE)),
+('c0000002-0000-0000-0000-000000000002','s7000002-0000-0000-0000-000000000702','location_tracking','enrollment_form','IUG Administrator',DATE_SUB(NOW(), INTERVAL 6001 MINUTE)),
+('c0000003-0000-0000-0000-000000000003','s7000003-0000-0000-0000-000000000703','location_tracking','enrollment_form','IUG Administrator',DATE_SUB(NOW(), INTERVAL 6002 MINUTE)),
+('c0000004-0000-0000-0000-000000000004','s7000004-0000-0000-0000-000000000704','location_tracking','enrollment_form','IUG Administrator',DATE_SUB(NOW(), INTERVAL 6003 MINUTE)),
+('c0000005-0000-0000-0000-000000000005','s7000005-0000-0000-0000-000000000705','location_tracking','enrollment_form','IUG Administrator',DATE_SUB(NOW(), INTERVAL 6004 MINUTE)),
+('c0000007-0000-0000-0000-000000000007','s7000007-0000-0000-0000-000000000707','location_tracking','enrollment_form','IUG Administrator',DATE_SUB(NOW(), INTERVAL 6006 MINUTE)),
+('c0000008-0000-0000-0000-000000000008','s7000008-0000-0000-0000-000000000708','location_tracking','enrollment_form','IUG Administrator',DATE_SUB(NOW(), INTERVAL 6007 MINUTE)),
+('c0000009-0000-0000-0000-000000000009','s7000009-0000-0000-0000-000000000709','location_tracking','enrollment_form','IUG Administrator',DATE_SUB(NOW(), INTERVAL 6008 MINUTE)),
+('c0000010-0000-0000-0000-000000000010','s7000010-0000-0000-0000-000000000710','location_tracking','enrollment_form','IUG Administrator',DATE_SUB(NOW(), INTERVAL 6009 MINUTE)),
+('c0000011-0000-0000-0000-000000000011','s7000011-0000-0000-0000-000000000711','location_tracking','enrollment_form','IUG Administrator',DATE_SUB(NOW(), INTERVAL 6010 MINUTE)),
+('c0000012-0000-0000-0000-000000000012','s7000012-0000-0000-0000-000000000712','location_tracking','enrollment_form','IUG Administrator',DATE_SUB(NOW(), INTERVAL 6011 MINUTE)),
+('c0000014-0000-0000-0000-000000000014','s7000014-0000-0000-0000-000000000714','location_tracking','enrollment_form','IUG Administrator',DATE_SUB(NOW(), INTERVAL 6013 MINUTE)),
+('c0000015-0000-0000-0000-000000000015','s7000015-0000-0000-0000-000000000715','location_tracking','enrollment_form','IUG Administrator',DATE_SUB(NOW(), INTERVAL 6014 MINUTE)),
+('c0000016-0000-0000-0000-000000000016','s7000016-0000-0000-0000-000000000716','location_tracking','enrollment_form','IUG Administrator',DATE_SUB(NOW(), INTERVAL 6015 MINUTE)),
+('c0000017-0000-0000-0000-000000000017','s7000017-0000-0000-0000-000000000717','location_tracking','enrollment_form','IUG Administrator',DATE_SUB(NOW(), INTERVAL 6016 MINUTE)),
+('c0000018-0000-0000-0000-000000000018','s7000018-0000-0000-0000-000000000718','location_tracking','enrollment_form','IUG Administrator',DATE_SUB(NOW(), INTERVAL 6017 MINUTE));
+INSERT IGNORE INTO trips (id,school_id,route_id,bus_id,driver_id,service_date,direction,status,started_at,ended_at) VALUES
+('t0000001-0000-0000-0000-000000000001','22222222-2222-2222-2222-222222222222','r0000001-0000-0000-0000-000000000001','b0000001-0000-0000-0000-000000000001','d0000001-0000-0000-0000-000000000001',CURDATE(),'to_school','started',DATE_SUB(NOW(), INTERVAL 24 MINUTE),NULL),
+('t0000002-0000-0000-0000-000000000002','22222222-2222-2222-2222-222222222222','r0000002-0000-0000-0000-000000000002','b0000002-0000-0000-0000-000000000002','d0000002-0000-0000-0000-000000000002',CURDATE(),'to_school','started',DATE_SUB(NOW(), INTERVAL 33 MINUTE),NULL),
+('t0000003-0000-0000-0000-000000000003','22222222-2222-2222-2222-222222222222','r0000003-0000-0000-0000-000000000003','b0000003-0000-0000-0000-000000000003','d0000003-0000-0000-0000-000000000003',CURDATE(),'to_school','started',DATE_SUB(NOW(), INTERVAL 9 MINUTE),NULL),
+('t0000004-0000-0000-0000-000000000004','22222222-2222-2222-2222-222222222222','r0000004-0000-0000-0000-000000000004','b0000004-0000-0000-0000-000000000004','d0000004-0000-0000-0000-000000000004',CURDATE(),'to_school','scheduled',NULL,NULL),
+('t0000005-0000-0000-0000-000000000005','22222222-2222-2222-2222-222222222222','r0000001-0000-0000-0000-000000000001','b0000001-0000-0000-0000-000000000001','d0000001-0000-0000-0000-000000000001',DATE_SUB(CURDATE(),INTERVAL 1 DAY),'to_school','completed',DATE_SUB(NOW(), INTERVAL 1560 MINUTE),DATE_SUB(NOW(), INTERVAL 1512 MINUTE)),
+('t0000006-0000-0000-0000-000000000006','22222222-2222-2222-2222-222222222222','r0000002-0000-0000-0000-000000000002','b0000002-0000-0000-0000-000000000002','d0000002-0000-0000-0000-000000000002',DATE_SUB(CURDATE(),INTERVAL 1 DAY),'to_school','completed',DATE_SUB(NOW(), INTERVAL 1590 MINUTE),DATE_SUB(NOW(), INTERVAL 1536 MINUTE)),
+('t0000007-0000-0000-0000-000000000007','22222222-2222-2222-2222-222222222222','r0000005-0000-0000-0000-000000000005','b0000002-0000-0000-0000-000000000002','d0000002-0000-0000-0000-000000000002',CURDATE(),'to_school','scheduled',NULL,NULL),
+('t0000008-0000-0000-0000-000000000008','22222222-2222-2222-2222-222222222222','r0000006-0000-0000-0000-000000000006','b0000003-0000-0000-0000-000000000003','d0000003-0000-0000-0000-000000000003',CURDATE(),'to_school','scheduled',NULL,NULL);
+INSERT IGNORE INTO seat_reservations (id,trip_id,student_id,stop_id,seat_no,status,booked_by,booked_via,booked_at,grace_started_at,grace_expires_at,grace_minutes,boarded_at,boarded_by,expired_at,expired_reason) VALUES
+('c0000001-0000-0000-0000-000000000001','t0000001-0000-0000-0000-000000000001','s7000001-0000-0000-0000-000000000701','s0000011-0000-0000-0000-000000000011',1,'reserved','33333333-3333-3333-3333-333333333333','student',DATE_SUB(NOW(), INTERVAL 45 MINUTE),NULL,NULL,NULL,NULL,NULL,NULL,NULL),
+('c0000002-0000-0000-0000-000000000002','t0000001-0000-0000-0000-000000000001','s7000004-0000-0000-0000-000000000704','s0000014-0000-0000-0000-000000000014',2,'occupied','33333333-3333-3333-3333-333333333333','admin',DATE_SUB(NOW(), INTERVAL 45 MINUTE),NULL,NULL,NULL,DATE_SUB(NOW(), INTERVAL 18 MINUTE),'44444444-4444-4444-4444-444444444444',NULL,NULL),
+('c0000003-0000-0000-0000-000000000003','t0000001-0000-0000-0000-000000000001','s7000007-0000-0000-0000-000000000707','s0000013-0000-0000-0000-000000000013',3,'expired','33333333-3333-3333-3333-333333333333','admin',DATE_SUB(NOW(), INTERVAL 45 MINUTE),NULL,NULL,NULL,NULL,NULL,DATE_SUB(NOW(), INTERVAL 10 MINUTE),'grace_elapsed'),
+('c0000004-0000-0000-0000-000000000004','t0000001-0000-0000-0000-000000000001','s7000010-0000-0000-0000-000000000710','s0000012-0000-0000-0000-000000000012',4,'reserved','33333333-3333-3333-3333-333333333333','admin',DATE_SUB(NOW(), INTERVAL 45 MINUTE),NULL,NULL,NULL,NULL,NULL,NULL,NULL),
+('c0000005-0000-0000-0000-000000000005','t0000001-0000-0000-0000-000000000001','s7000013-0000-0000-0000-000000000713','s0000011-0000-0000-0000-000000000011',5,'occupied','33333333-3333-3333-3333-333333333333','admin',DATE_SUB(NOW(), INTERVAL 45 MINUTE),NULL,NULL,NULL,DATE_SUB(NOW(), INTERVAL 10 MINUTE),'44444444-4444-4444-4444-444444444444',NULL,NULL),
+('c0000006-0000-0000-0000-000000000006','t0000002-0000-0000-0000-000000000002','s7000002-0000-0000-0000-000000000702','s0000022-0000-0000-0000-000000000022',1,'reserved','33333333-3333-3333-3333-333333333333','admin',DATE_SUB(NOW(), INTERVAL 45 MINUTE),NULL,NULL,NULL,NULL,NULL,NULL,NULL),
+('c0000007-0000-0000-0000-000000000007','t0000002-0000-0000-0000-000000000002','s7000005-0000-0000-0000-000000000705','s0000021-0000-0000-0000-000000000021',2,'occupied','33333333-3333-3333-3333-333333333333','admin',DATE_SUB(NOW(), INTERVAL 45 MINUTE),NULL,NULL,NULL,DATE_SUB(NOW(), INTERVAL 21 MINUTE),'44444444-4444-4444-4444-444444444444',NULL,NULL),
+('c0000008-0000-0000-0000-000000000008','t0000002-0000-0000-0000-000000000002','s7000008-0000-0000-0000-000000000708','s0000024-0000-0000-0000-000000000024',3,'reserved','33333333-3333-3333-3333-333333333333','admin',DATE_SUB(NOW(), INTERVAL 45 MINUTE),NULL,NULL,NULL,NULL,NULL,NULL,NULL),
+('c0000009-0000-0000-0000-000000000009','t0000002-0000-0000-0000-000000000002','s7000011-0000-0000-0000-000000000711','s0000023-0000-0000-0000-000000000023',4,'expired','33333333-3333-3333-3333-333333333333','admin',DATE_SUB(NOW(), INTERVAL 45 MINUTE),NULL,NULL,NULL,NULL,NULL,DATE_SUB(NOW(), INTERVAL 10 MINUTE),'grace_elapsed'),
+('c0000010-0000-0000-0000-000000000010','t0000002-0000-0000-0000-000000000002','s7000014-0000-0000-0000-000000000714','s0000022-0000-0000-0000-000000000022',5,'reserved','33333333-3333-3333-3333-333333333333','admin',DATE_SUB(NOW(), INTERVAL 45 MINUTE),DATE_SUB(NOW(), INTERVAL 1 MINUTE),TIMESTAMPADD(SECOND,120,NOW()),3.0,NULL,NULL,NULL,NULL),
+('c0000011-0000-0000-0000-000000000011','t0000003-0000-0000-0000-000000000003','s7000003-0000-0000-0000-000000000703','s0000033-0000-0000-0000-000000000033',1,'occupied','33333333-3333-3333-3333-333333333333','admin',DATE_SUB(NOW(), INTERVAL 45 MINUTE),NULL,NULL,NULL,DATE_SUB(NOW(), INTERVAL 5 MINUTE),'44444444-4444-4444-4444-444444444444',NULL,NULL),
+('c0000012-0000-0000-0000-000000000012','t0000003-0000-0000-0000-000000000003','s7000006-0000-0000-0000-000000000706','s0000032-0000-0000-0000-000000000032',2,'reserved','33333333-3333-3333-3333-333333333333','admin',DATE_SUB(NOW(), INTERVAL 45 MINUTE),NULL,NULL,NULL,NULL,NULL,NULL,NULL),
+('c0000013-0000-0000-0000-000000000013','t0000003-0000-0000-0000-000000000003','s7000009-0000-0000-0000-000000000709','s0000031-0000-0000-0000-000000000031',3,'reserved','33333333-3333-3333-3333-333333333333','admin',DATE_SUB(NOW(), INTERVAL 45 MINUTE),NULL,NULL,NULL,NULL,NULL,NULL,NULL),
+('c0000014-0000-0000-0000-000000000014','t0000003-0000-0000-0000-000000000003','s7000012-0000-0000-0000-000000000712','s0000034-0000-0000-0000-000000000034',4,'reserved','33333333-3333-3333-3333-333333333333','admin',DATE_SUB(NOW(), INTERVAL 45 MINUTE),NULL,NULL,NULL,NULL,NULL,NULL,NULL),
+('c0000015-0000-0000-0000-000000000015','t0000003-0000-0000-0000-000000000003','s7000015-0000-0000-0000-000000000715','s0000033-0000-0000-0000-000000000033',5,'expired','33333333-3333-3333-3333-333333333333','admin',DATE_SUB(NOW(), INTERVAL 45 MINUTE),NULL,NULL,NULL,NULL,NULL,DATE_SUB(NOW(), INTERVAL 10 MINUTE),'grace_elapsed'),
+('c0000016-0000-0000-0000-000000000016','t0000004-0000-0000-0000-000000000004','s7000007-0000-0000-0000-000000000707','s0000043-0000-0000-0000-000000000043',1,'reserved','33333333-3333-3333-3333-333333333333','admin',DATE_SUB(NOW(), INTERVAL 45 MINUTE),NULL,NULL,NULL,NULL,NULL,NULL,NULL),
+('c0000017-0000-0000-0000-000000000017','t0000004-0000-0000-0000-000000000004','s7000016-0000-0000-0000-000000000716','s0000044-0000-0000-0000-000000000044',2,'reserved','33333333-3333-3333-3333-333333333333','admin',DATE_SUB(NOW(), INTERVAL 45 MINUTE),NULL,NULL,NULL,NULL,NULL,NULL,NULL),
+('c0000018-0000-0000-0000-000000000018','t0000007-0000-0000-0000-000000000007','s7000002-0000-0000-0000-000000000702','s0000052-0000-0000-0000-000000000052',1,'reserved','33333333-3333-3333-3333-333333333333','admin',DATE_SUB(NOW(), INTERVAL 45 MINUTE),NULL,NULL,NULL,NULL,NULL,NULL,NULL),
+('c0000019-0000-0000-0000-000000000019','t0000007-0000-0000-0000-000000000007','s7000011-0000-0000-0000-000000000711','s0000053-0000-0000-0000-000000000053',2,'reserved','33333333-3333-3333-3333-333333333333','admin',DATE_SUB(NOW(), INTERVAL 45 MINUTE),NULL,NULL,NULL,NULL,NULL,NULL,NULL),
+('c0000020-0000-0000-0000-000000000020','t0000008-0000-0000-0000-000000000008','s7000009-0000-0000-0000-000000000709','s0000061-0000-0000-0000-000000000061',1,'reserved','33333333-3333-3333-3333-333333333333','admin',DATE_SUB(NOW(), INTERVAL 45 MINUTE),NULL,NULL,NULL,NULL,NULL,NULL,NULL),
+('c0000021-0000-0000-0000-000000000021','t0000008-0000-0000-0000-000000000008','s7000015-0000-0000-0000-000000000715','s0000063-0000-0000-0000-000000000063',2,'reserved','33333333-3333-3333-3333-333333333333','admin',DATE_SUB(NOW(), INTERVAL 45 MINUTE),NULL,NULL,NULL,NULL,NULL,NULL,NULL);
+INSERT IGNORE INTO alerts (id,trip_id,school_id,type,severity,status,message,created_at,acknowledged_by,acknowledged_at) VALUES
+('al000001-0000-0000-0000-000000000001','t0000002-0000-0000-0000-000000000002','22222222-2222-2222-2222-222222222222','delay','high','open','Deido - Makepe Line running 12 min behind schedule (Bepanda traffic)',DATE_SUB(NOW(), INTERVAL 9 MINUTE),NULL,NULL),
+('al000002-0000-0000-0000-000000000002','t0000003-0000-0000-0000-000000000003','22222222-2222-2222-2222-222222222222','route_deviation','medium','open','IUG Douala - Yassa Japoma Line bus 180 m off planned path near Logbaba',DATE_SUB(NOW(), INTERVAL 4 MINUTE),NULL,NULL),
+('al000003-0000-0000-0000-000000000003','t0000001-0000-0000-0000-000000000001','22222222-2222-2222-2222-222222222222','stop_arrival','low','acknowledged','Akwa - Bonanjo Line arrived at Bonanjo stop (dwell 24 s)',DATE_SUB(NOW(), INTERVAL 17 MINUTE),'33333333-3333-3333-3333-333333333333',DATE_SUB(NOW(), INTERVAL 17 MINUTE)),
+('al000004-0000-0000-0000-000000000004','t0000003-0000-0000-0000-000000000003','22222222-2222-2222-2222-222222222222','idle','medium','open','IUG Douala - Yassa Japoma Line bus stationary for 4 min near Logbaba',DATE_SUB(NOW(), INTERVAL 6 MINUTE),NULL,NULL);
+INSERT IGNORE INTO incidents (id,trip_id,school_id,type,severity,status,description,reported_by,acknowledged_by,acknowledged_at,created_at) VALUES
+('in000001-0000-0000-0000-000000000001','t0000002-0000-0000-0000-000000000002','22222222-2222-2222-2222-222222222222','Traffic delay','medium','acknowledged','Heavy traffic around Ndokoti, ~12 min delay.',NULL,'33333333-3333-3333-3333-333333333333',DATE_SUB(NOW(), INTERVAL 10 MINUTE),DATE_SUB(NOW(), INTERVAL 11 MINUTE)),
+('in000002-0000-0000-0000-000000000002','t0000004-0000-0000-0000-000000000004','22222222-2222-2222-2222-222222222222','Vehicle inspection','low','open','Brake pads due for replacement before PM run.',NULL,NULL,NULL,DATE_SUB(NOW(), INTERVAL 120 MINUTE));
+INSERT IGNORE INTO notifications (id,recipient_user_id,channel,event_type,title,body,status,related_trip_id,sent_at,created_at) VALUES
+('n0000001-0000-0000-0000-000000000001','55555555-5555-5555-5555-555555555555','web','bus_approaching','Bus approaching Akwa','Akwa - Bonanjo Line (LT 1234 AB) is about 4 minutes from your stop.','delivered','t0000001-0000-0000-0000-000000000001',DATE_SUB(NOW(), INTERVAL 3 MINUTE),DATE_SUB(NOW(), INTERVAL 3 MINUTE)),
+('n0000002-0000-0000-0000-000000000002','55555555-5555-5555-5555-555555555555','web','trip_started','Your bus has started its route','Akwa - Bonanjo Line (LT 1234 AB) departed at 06:40.','delivered','t0000001-0000-0000-0000-000000000001',DATE_SUB(NOW(), INTERVAL 24 MINUTE),DATE_SUB(NOW(), INTERVAL 24 MINUTE)),
+('n0000003-0000-0000-0000-000000000003',NULL,'web','delay','Deido - Makepe Line delay','Bus LT 5678 CD is running 12 minutes behind schedule.','delivered','t0000002-0000-0000-0000-000000000002',DATE_SUB(NOW(), INTERVAL 9 MINUTE),DATE_SUB(NOW(), INTERVAL 9 MINUTE)),
+('n0000004-0000-0000-0000-000000000004',NULL,'web','route_deviation','Route deviation detected','IUG Douala - Yassa Japoma Line bus is 180 m off the planned path.','delivered','t0000003-0000-0000-0000-000000000003',DATE_SUB(NOW(), INTERVAL 4 MINUTE),DATE_SUB(NOW(), INTERVAL 4 MINUTE));
+INSERT INTO location_points (trip_id,recorded_at,lat,lng,accuracy,speed,source) VALUES
+('t0000001-0000-0000-0000-000000000001',DATE_SUB(NOW(), INTERVAL 20 MINUTE),4.0525400,9.6963300,12.5,25.0,'mobile'),
+('t0000001-0000-0000-0000-000000000001',DATE_SUB(NOW(), INTERVAL 17 MINUTE),4.0472088,9.6908252,12.5,25.0,'mobile'),
+('t0000001-0000-0000-0000-000000000001',DATE_SUB(NOW(), INTERVAL 14 MINUTE),4.0426564,9.6872860,12.5,25.0,'mobile'),
+('t0000001-0000-0000-0000-000000000001',DATE_SUB(NOW(), INTERVAL 12 MINUTE),4.0409596,9.6909540,12.5,25.0,'mobile'),
+('t0000002-0000-0000-0000-000000000002',DATE_SUB(NOW(), INTERVAL 20 MINUTE),4.0637600,9.7151800,12.5,25.0,'mobile'),
+('t0000002-0000-0000-0000-000000000002',DATE_SUB(NOW(), INTERVAL 17 MINUTE),4.0599478,9.7191611,12.5,25.0,'mobile'),
+('t0000002-0000-0000-0000-000000000002',DATE_SUB(NOW(), INTERVAL 15 MINUTE),4.0569471,9.7237414,12.5,25.0,'mobile'),
+('t0000002-0000-0000-0000-000000000002',DATE_SUB(NOW(), INTERVAL 12 MINUTE),4.0607857,9.7333722,12.5,25.0,'mobile'),
+('t0000002-0000-0000-0000-000000000002',DATE_SUB(NOW(), INTERVAL 9 MINUTE),4.0615274,9.7412646,12.5,25.0,'mobile'),
+('t0000002-0000-0000-0000-000000000002',DATE_SUB(NOW(), INTERVAL 7 MINUTE),4.0507668,9.7427008,12.5,25.0,'mobile'),
+('t0000003-0000-0000-0000-000000000003',DATE_SUB(NOW(), INTERVAL 20 MINUTE),3.9913300,9.8103800,12.5,25.0,'mobile'),
+('t0000003-0000-0000-0000-000000000003',DATE_SUB(NOW(), INTERVAL 17 MINUTE),4.0142900,9.8172736,12.5,25.0,'mobile'),
+('t0000005-0000-0000-0000-000000000005',DATE_SUB(NOW(), INTERVAL 20 MINUTE),4.0525400,9.6963300,12.5,25.0,'mobile'),
+('t0000005-0000-0000-0000-000000000005',DATE_SUB(NOW(), INTERVAL 18 MINUTE),4.0477800,9.6914150,12.5,25.0,'mobile'),
+('t0000005-0000-0000-0000-000000000005',DATE_SUB(NOW(), INTERVAL 15 MINUTE),4.0430200,9.6865000,12.5,25.0,'mobile'),
+('t0000005-0000-0000-0000-000000000005',DATE_SUB(NOW(), INTERVAL 13 MINUTE),4.0415050,9.6897750,12.5,25.0,'mobile'),
+('t0000005-0000-0000-0000-000000000005',DATE_SUB(NOW(), INTERVAL 10 MINUTE),4.0399900,9.6930500,12.5,25.0,'mobile'),
+('t0000005-0000-0000-0000-000000000005',DATE_SUB(NOW(), INTERVAL 8 MINUTE),4.0328050,9.6930350,12.5,25.0,'mobile'),
+('t0000005-0000-0000-0000-000000000005',DATE_SUB(NOW(), INTERVAL 5 MINUTE),4.0256200,9.6930200,12.5,25.0,'mobile'),
+('t0000005-0000-0000-0000-000000000005',DATE_SUB(NOW(), INTERVAL 3 MINUTE),4.0337721,9.7236498,12.5,25.0,'mobile'),
+('t0000005-0000-0000-0000-000000000005',DATE_SUB(NOW(), INTERVAL 0 MINUTE),4.0419242,9.7542796,12.5,25.0,'mobile'),
+('t0000006-0000-0000-0000-000000000006',DATE_SUB(NOW(), INTERVAL 20 MINUTE),4.0637600,9.7151800,12.5,25.0,'mobile'),
+('t0000006-0000-0000-0000-000000000006',DATE_SUB(NOW(), INTERVAL 18 MINUTE),4.0601500,9.7189500,12.5,25.0,'mobile'),
+('t0000006-0000-0000-0000-000000000006',DATE_SUB(NOW(), INTERVAL 15 MINUTE),4.0565400,9.7227200,12.5,25.0,'mobile'),
+('t0000006-0000-0000-0000-000000000006',DATE_SUB(NOW(), INTERVAL 13 MINUTE),4.0601750,9.7318400,12.5,25.0,'mobile'),
+('t0000006-0000-0000-0000-000000000006',DATE_SUB(NOW(), INTERVAL 10 MINUTE),4.0638100,9.7409600,12.5,25.0,'mobile'),
+('t0000006-0000-0000-0000-000000000006',DATE_SUB(NOW(), INTERVAL 8 MINUTE),4.0536200,9.7423200,12.5,25.0,'mobile'),
+('t0000006-0000-0000-0000-000000000006',DATE_SUB(NOW(), INTERVAL 5 MINUTE),4.0434300,9.7436800,12.5,25.0,'mobile'),
+('t0000006-0000-0000-0000-000000000006',DATE_SUB(NOW(), INTERVAL 3 MINUTE),4.0426771,9.7489798,12.5,25.0,'mobile'),
+('t0000006-0000-0000-0000-000000000006',DATE_SUB(NOW(), INTERVAL 0 MINUTE),4.0419242,9.7542796,12.5,25.0,'mobile');
+INSERT INTO trip_events (trip_id,type,occurred_at,lat,lng,metadata) VALUES
+('t0000001-0000-0000-0000-000000000001','trip_started',DATE_SUB(NOW(), INTERVAL 24 MINUTE),4.05254,9.69633,'{"progress":0}'),
+('t0000002-0000-0000-0000-000000000002','trip_started',DATE_SUB(NOW(), INTERVAL 33 MINUTE),4.06376,9.71518,'{"progress":0}'),
+('t0000003-0000-0000-0000-000000000003','trip_started',DATE_SUB(NOW(), INTERVAL 9 MINUTE),3.99133,9.81038,'{"progress":0}'),
+('t0000005-0000-0000-0000-000000000005','trip_started',DATE_SUB(NOW(), INTERVAL 1560 MINUTE),4.05254,9.69633,'{"progress":0}'),
+('t0000005-0000-0000-0000-000000000005','trip_completed',DATE_SUB(NOW(), INTERVAL 1512 MINUTE),4.0419242,9.7542796,'{"progress":1}'),
+('t0000006-0000-0000-0000-000000000006','trip_started',DATE_SUB(NOW(), INTERVAL 1590 MINUTE),4.06376,9.71518,'{"progress":0}'),
+('t0000006-0000-0000-0000-000000000006','trip_completed',DATE_SUB(NOW(), INTERVAL 1536 MINUTE),4.0419242,9.7542796,'{"progress":1}');
+INSERT INTO audit_log (actor_user_id,actor_role,action,entity_type,entity_id,detail,occurred_at) SELECT '33333333-3333-3333-3333-333333333333','ADM','CONFIG_UPDATED','school','22222222-2222-2222-2222-222222222222','{"delay_threshold_min":10}',DATE_SUB(NOW(), INTERVAL 190 MINUTE) WHERE NOT EXISTS (SELECT 1 FROM audit_log WHERE action='CONFIG_UPDATED');
+INSERT INTO audit_log (actor_user_id,actor_role,action,entity_type,entity_id,detail,occurred_at) SELECT '33333333-3333-3333-3333-333333333333','ADM','STUDENT_ASSIGNED','student','s7000018-0000-0000-0000-000000000718','{"detail":"Victor Kiprop -> IUG Douala - Yassa Japoma Line / Japoma"}',DATE_SUB(NOW(), INTERVAL 140 MINUTE) WHERE NOT EXISTS (SELECT 1 FROM audit_log WHERE action='STUDENT_ASSIGNED');
+INSERT INTO audit_log (actor_user_id,actor_role,action,entity_type,entity_id,detail,occurred_at) SELECT '44444444-4444-4444-4444-444444444444','DRV','TRIP_STARTED','trip','t0000001-0000-0000-0000-000000000001','{"detail":"Akwa - Bonanjo Line - LT 1234 AB"}',DATE_SUB(NOW(), INTERVAL 24 MINUTE) WHERE NOT EXISTS (SELECT 1 FROM audit_log WHERE action='TRIP_STARTED' AND entity_id='t0000001-0000-0000-0000-000000000001');
 SET FOREIGN_KEY_CHECKS = 1;

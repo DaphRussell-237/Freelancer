@@ -1,0 +1,73 @@
+const fs=require('fs');
+let s=fs.readFileSync('assets/js/dispatcher.js','utf8');
+let misses=[];
+function rep(a,b){ const n=s.split(a).length-1; if(!n){misses.push(a.slice(0,100)); return;} s=s.split(a).join(b); }
+// fix School bug
+rep(`SB.icon('graduation-cap') + ' + SB.LT(' School',' École') + '</span>`, `SB.icon('graduation-cap') + SB.LT(' School',' École') + '</span>`);
+// missed progress
+rep(`">Stop ' + stopNo + ' of ' + r.stops.length`, `">" + SB.LT('Stop ','Arrêt ') + stopNo + SB.LT(' of ',' sur ') + r.stops.length`);
+rep(`+ '% complete</div>'`, `+ SB.LT('% complete','% terminé') + '</div>'`);
+// Trips tabs
+rep('data-tab="today">Today</button>', `data-tab="today">' + SB.LT('Today','Aujourd’hui') + '</button>`);
+rep('data-tab="history">History</button>', `data-tab="history">' + SB.LT('History','Historique') + '</button>`);
+rep('data-tab="scheduled">Scheduled</button>', `data-tab="scheduled">' + SB.LT('Scheduled','Programmé') + '</button>`);
+rep("SB.icon('plus') + ' New trip'", "SB.icon('plus') + SB.LT(' New trip',' Nouveau trajet')");
+rep("'You need at least one route, one active bus and one active driver first.'", "SB.LT('You need at least one route, one active bus and one active driver first.','Vous avez d’abord besoin d’au moins un trajet, un bus actif et un conducteur actif.')");
+rep("SB.formModal('New trip',", "SB.formModal(SB.LT('New trip','Nouveau trajet'),");
+rep("label: 'Route'", "label: SB.LT('Route','Trajet')");
+rep("label: 'Bus'", "label: SB.LT('Bus','Bus')");
+rep("label: 'Driver'", "label: SB.LT('Driver','Conducteur')");
+rep("label: 'Date'", "label: SB.LT('Date','Date')");
+rep("label: 'Direction'", "label: SB.LT('Direction','Sens')");
+rep("r.direction === 'to_school' ? ' (To IUG)' : ' (From IUG)'", "SB.LT(r.direction === 'to_school' ? ' (To IUG)' : ' (From IUG)', r.direction === 'to_school' ? ' (Vers IUG)' : ' (Depuis IUG)')");
+rep("' (' + b.capacity + ' seats)'", "' (' + b.capacity + SB.LT(' seats',' places') + ')'");
+rep("label: 'To IUG \\u2014 morning (AM)'", "label: SB.LT('To IUG \\u2014 morning (AM)','Vers IUG \\u2014 matin (AM)')");
+rep("label: 'From IUG \\u2014 evening (PM)'", "label: SB.LT('From IUG \\u2014 evening (PM)','Depuis IUG \\u2014 soir (PM)')");
+rep("label: 'Start trip now'", "label: SB.LT('Start trip now','Démarrer le trajet maintenant')");
+rep(`hint: 'If ticked, the trip becomes \\"Started\\" immediately (admin starts the platform). If unticked, it stays \\"Scheduled\\" until someone presses Start.'`, `hint: SB.LT('If ticked, the trip becomes \\"Started\\" immediately (admin starts the platform). If unticked, it stays \\"Scheduled\\" until someone presses Start.','Si coché, le trajet devient \\"Démarré\\" immédiatement (l’admin démarre la plateforme). Sinon, il reste \\"Programmé\\" jusqu’à ce que quelqu’un appuie sur Démarrer.')`);
+rep("'Trip created, but could not be started: '", "SB.LT('Trip created, but could not be started: ','Trajet créé, mais impossible de le démarrer : ')");
+rep("'Trip created and started'", "SB.LT('Trip created and started','Trajet créé et démarré')");
+rep("'Trip scheduled'", "SB.LT('Trip scheduled','Trajet programmé')");
+rep("'Trip'", "SB.LT('Trip','Trajet')");
+rep("' + cap(f) + '", "' + trCap(f) + '");
+rep(">All upcoming</button>", `>' + SB.LT('All upcoming','Tous les trajets à venir') + '</button>`);
+// table headers trips
+rep("<th>Route</th><th>Date</th><th>Bus</th><th>Driver</th><th>Started</th><th>Status</th><th style=\"text-align:right\">Actions</th>", `<th>' + SB.LT('Route','Trajet') + '</th><th>' + SB.LT('Date','Date') + '</th><th>' + SB.LT('Bus','Bus') + '</th><th>' + SB.LT('Driver','Conducteur') + '</th><th>' + SB.LT('Started','Démarré') + '</th><th>' + SB.LT('Status','Statut') + '</th><th style="text-align:right">' + SB.LT('Actions','Actions') + '</th>`);
+rep('data-label="Route"', `data-label="' + SB.LT('Route','Trajet') + '"`);
+rep('data-label="Date"', `data-label="' + SB.LT('Date','Date') + '"`);
+rep('data-label="Bus"', `data-label="' + SB.LT('Bus','Bus') + '"`);
+rep('data-label="Driver"', `data-label="' + SB.LT('Driver','Conducteur') + '"`);
+rep('data-label="Started"', `data-label="' + SB.LT('Started','Démarré') + '"`);
+rep('data-label="Status"', `data-label="' + SB.LT('Status','Statut') + '"`);
+rep('data-label="Actions"', `data-label="' + SB.LT('Actions','Actions') + '"`);
+rep('>Start</button>', `>' + SB.LT('Start','Démarrer') + '</button>`);
+rep('>Cancel</button>', `>' + SB.LT('Cancel','Annuler') + '</button>`);
+rep("(t.status === 'started' ? 'Pause' : 'Resume')", "SB.LT(t.status === 'started' ? 'Pause' : 'Resume', t.status === 'started' ? 'Pause' : 'Reprendre')");
+rep('>End</button>', `>' + SB.LT('End','Terminer') + '</button>`);
+rep('>Resume</button>', `>' + SB.LT('Resume','Reprendre') + '</button>`);
+rep('>Details</button>', `>' + SB.LT('Details','Détails') + '</button>`);
+rep('>No trips found for this filter.</div>', `>' + SB.LT('No trips found for this filter.','Aucun trajet trouvé pour ce filtre.') + '</div>`);
+rep("'Trip started'", "SB.LT('Trip started','Trajet démarré')");
+rep("'Trip resumed'", "SB.LT('Trip resumed','Trajet repris')");
+rep("'Trip ended'", "SB.LT('Trip ended','Trajet terminé')");
+rep("'Trip cancelled'", "SB.LT('Trip cancelled','Trajet annulé')");
+rep("SB.confirmDialog('Cancel trip', 'Cancel the scheduled trip on ' + rn.name + ' for ' + SB.fmtShort(t.service_date) + '?', 'Cancel trip', true)", "SB.confirmDialog(SB.LT('Cancel trip','Annuler le trajet'), SB.LT('Cancel the scheduled trip on ','Annuler le trajet programmé sur ') + rn.name + SB.LT(' for ',' pour le ') + SB.fmtShort(t.service_date) + '?', SB.LT('Cancel trip','Annuler le trajet'), true)");
+// tripDetail
+rep("'Scheduled ' + esc(s.scheduled_time)", "SB.LT('Scheduled ','Programmé à ') + esc(s.scheduled_time)");
+rep("['Route', r.name]", "[SB.LT('Route','Trajet'), r.name]");
+rep("['Direction', r.direction === 'to_school' ? 'To IUG (Douala)' : 'From IUG (Douala)']", "[SB.LT('Direction','Sens'), SB.LT(r.direction === 'to_school' ? 'To IUG (Douala)' : 'From IUG (Douala)', r.direction === 'to_school' ? 'Vers IUG (Douala)' : 'Depuis IUG (Douala)')]");
+rep("['Bus', b.plate_no", "[SB.LT('Bus','Bus'), b.plate_no");
+rep("['Capacity', b.capacity + ' seats']", "[SB.LT('Capacity','Capacité'), b.capacity + SB.LT(' seats',' places')]");
+rep("['Students on route', String(students.length)]", "[SB.LT('Students on route','Élèves sur le trajet'), String(students.length)]");
+rep("['Driver', dr ?", "[SB.LT('Driver','Conducteur'), dr ?");
+rep("['Started', t.started_at", "[SB.LT('Started','Démarré'), t.started_at");
+rep("['Ended', t.ended_at", "[SB.LT('Ended','Terminé'), t.ended_at");
+rep("' · Driver '", `' + SB.LT(' · Driver ',' · Conducteur ') + '`);
+rep('aria-label="Close"', `aria-label="' + SB.LT('Close','Fermer') + '"`);
+rep(`<span class="badge">Started '`, `<span class="badge">' + SB.LT('Started ','Démarré à ') + '`);
+rep(`<span class="badge">Ended '`, `<span class="badge">' + SB.LT('Ended ','Terminé à ') + '`);
+rep(">Stop timeline</h3>", `>' + SB.LT('Stop timeline','Chronologie des arrêts') + '</h3>`);
+rep(">Trip info</h3>", `>' + SB.LT('Trip info','Infos du trajet') + '</h3>`);
+rep('data-close="1">Close</button>', `data-close="1">' + SB.LT('Close','Fermer') + '</button>`);
+fs.writeFileSync('assets/js/dispatcher.js', s);
+console.log(JSON.stringify(misses));
