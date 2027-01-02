@@ -1,0 +1,8 @@
+RewriteEngine On
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteRule ^(.*)$ index.php [QSA,L]
+
+# Block web access to secrets / config files on public hosting.
+<FilesMatch "^(config\.php|config\.example\.php|\.env|.*\.sql)$">
+  Require all denied
+</FilesMatch>

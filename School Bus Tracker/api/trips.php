@@ -7,7 +7,7 @@ function trip_scoped(array $u, string $id): array
 {
     // Drivers only see their own trips for action endpoints; ADM/STU scoped by school.
     if (($u['role'] ?? '') === 'DRV') {
-        $ozwn = db()->prepare("SELECT id FROM drivers WHERE school_id=:s AND user_id=:uid ORDER BY created_at LIMIT 1");
+        $own = db()->prepare("SELECT id FROM drivers WHERE school_id=:s AND user_id=:uid ORDER BY created_at LIMIT 1");
         $own->execute([':s' => $u['school_id'], ':uid' => $u['id']]);
         $drv = $own->fetch();
         if ($drv) {

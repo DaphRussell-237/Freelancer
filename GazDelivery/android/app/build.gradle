@@ -1,0 +1,64 @@
+plugins { id 'com.android.application'
+    id 'com.google.android.libraries.mapsplatform.secrets-gradle-plugin'
+}
+
+android {
+    namespace 'com.example.gazdelivery'
+    compileSdk 34
+    defaultConfig {
+        applicationId "com.example.gazdelivery"
+        minSdk 26
+        targetSdk 34
+        versionCode 1
+        versionName "1.0"
+        // Public backend URL - this is what lets the APK work on ANY phone, anywhere.
+        // Override without editing code: gradlew assembleRelease -PAPI_BASE_URL=https://your-host/backend
+        // or set API_BASE_URL in local.properties (git-ignored).
+        // Local dev only: http://10.0.2.2/gazdelivery/backend or your PC LAN IP
+        // (allow-listed in network_security_config.xml).
+        def apiBase = project.findProperty('API_BASE_URL') ?: 'https://gazdelivery.example.com/backend'
+        buildConfigField "String", "API_BASE", "\"${apiBase}\""
+        buildConfigField "String", "MAPS_API_KEY", "\"\""
+        manifestPlaceholders = [MAPS_API_KEY: (project.findProperty("MAPS_API_KEY") ?: "")]
+    }
+    buildFeatures { buildConfig true
+        viewBinding true
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    signingConfigs {
+        release {
+            // keystore sits at the repo root, two levels above this module
+            storeFile file('../../release-keystore.jks')
+            storePassword project.findProperty('RELEASE_STORE_PASSWORD') ?: ''
+            keyAlias project.findProperty('RELEASE_KEY_ALIAS') ?: 'gazdelivery'
+            keyPassword project.findProperty('RELEASE_KEY_PASSWORD') ?: ''
+        }
+    }
+    buildTypes {
+        release {
+            signingConfig signingConfigs.release
+            lint { checkReleaseBuilds = false }
+        }
+    }
+}
+
+// Firebase: activate google-services processing ONLY if google-services.json exists.
+// (Plugin is declared in the root build.gradle but applied here conditionally so
+//  builds keep working before a Firebase project is set up.)
+if (file('google-services.json').exists()) {
+    apply plugin: 'com.google.gms.google-services:4.4.2'
+}
+
+dependencies {
+    implementation 'androidx.appcompat:appcompat:1.7.0'
+    implementation 'com.google.android.material:material:1.12.0'
+    implementation 'androidx.constraintlayout:constraintlayout:2.1.4'
+    // Maps: osmdroid (OpenStreetMap) - no Google API key / Play Services needed,
+    // works on any emulator or phone with tiles cached/downloaded on demand.
+    implementation 'org.osmdroid:osmdroid-android:6.1.20'
+    implementation 'com.google.android.gms:play-services-location:21.3.0'
+    implementation 'com.google.firebase:firebase-messaging:24.1.0'
+}

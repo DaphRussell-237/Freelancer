@@ -75,9 +75,15 @@ if ($action === 'delete') {
     $own->execute([':i' => $d['id'], ':s' => $u['school_id']]);
     $route = $own->fetch();
     if (!$route) json_err('Route not found in your school', 404);
-    $t = db()->prepare('SELECT COUNT(*) FROM trips WHERE route_id=:i AND school_id=:s');
+    // A route may be deleted only when every trip on it is finished (completed/cancelled).
+    // While any trip is still scheduled, started or paused, deletion stays blocked with the reason.
+    $t = db()->prepare("SELECT COUNT(*) FROM trips WHERE route_id=:i AND school_id=:s AND status IN ('scheduled','started','paused')");
     $t->execute([':i' => $d['id'], ':s' => $u['school_id']]);
-    if ((int)$t->fetchColumn() > 0) json_err('This route has trips and cannot be deleted. Trips keep their route history.', 409);
+    $openTrips = (int)$t->fetchColumn();
+    if ($openTrips > 0) json_err('This route cannot be deleted yet: ' . $openTrips . ' trip' . ($openTrips === 1 ? ' is' : 's are') . ' not completed. Complete or cancel those trips first, then delete the route.', 409);
+    // All trips are finished: remove them (their locations/reservations/events cascade;
+    // alerts/incidents/notifications keep their history with trip_id set to NULL).
+    db()->prepare('DELETE FROM trips WHERE route_id=:i AND school_id=:s')->execute([':i' => $d['id'], ':s' => $u['school_id']]);
     db()->prepare("DELETE FROM routes WHERE id=:i AND school_id=:s")->execute([':i' => $d['id'], ':s' => $u['school_id']]);
     audit_log('ROUTE_DELETED', 'route', $d['id'], ['name' => $route['name']]);
     json_out(['ok' => true]);
@@ -103,6 +109,32 @@ if ($action === 'add_stop') {
         ]);
     audit_log('STOP_CREATED', 'stop', $id, $d);
     json_out(['id' => $id]);
+}
+
+if ($action === 'update_stop') {
+    require_method('POST');
+    require_permission('route.manage');
+    $d = body_json();
+    require_fields($d, ['id']);
+    // The stop must belong to a route of the caller's school.
+    $own = db()->prepare('SELECT s.id, s.route_id FROM stops s JOIN routes r ON r.id = s.route_id WHERE s.id=:i AND r.school_id=:sc');
+    $own->execute([':i' => $d['id'], ':sc' => $u['school_id']]);
+    $stop = $own->fetch();
+    if (!$stop) json_err('Stop not found in your school', 404);
+    $lat = $d['lat'] ?? null; $lng = $d['lng'] ?? null;
+    if (($lat !== null && $lat !== '') && ($lng !== null && $lng !== '')) {
+        if (!valid_lat($lat) || !valid_lng($lng)) json_err('lat/lng out of range', 422);
+    }
+    $sets = []; $params = [':i' => $d['id']];
+    if (array_key_exists('name', $d) && trim((string)$d['name']) !== '') { $sets[] = 'name=:n'; $params[':n'] = str_limit($d['name'], 120); }
+    if ($lat !== null && $lat !== '') { $sets[] = 'lat=:la'; $params[':la'] = (float)$lat; }
+    if ($lng !== null && $lng !== '') { $sets[] = 'lng=:ln'; $params[':ln'] = (float)$lng; }
+    if (array_key_exists('sequence', $d) && $d['sequence'] !== null && $d['sequence'] !== '') { $sets[] = 'sequence=:seq'; $params[':seq'] = int_range($d['sequence'], 0, 10000); }
+    if (array_key_exists('scheduled_time', $d)) { $sets[] = 'scheduled_time=:st'; $params[':st'] = ($d['scheduled_time'] === '' ? null : substr((string)$d['scheduled_time'], 0, 8)); }
+    if (!$sets) json_err('Nothing to update', 422);
+    db()->prepare('UPDATE stops SET ' . implode(', ', $sets) . ' WHERE id=:i')->execute($params);
+    audit_log('STOP_UPDATED', 'stop', $d['id'], $d);
+    json_out(['ok' => true]);
 }
 
 if ($action === 'delete_stop') {

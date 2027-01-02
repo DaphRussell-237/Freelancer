@@ -33,10 +33,10 @@
     $$('.auth-card .hint').forEach((el) => { el.innerHTML = fr ? T('hintAuth') : 'Protected by role-based permissions and audit logging.<br>Sign in with the account provided by your school administrator.'; });
     $$('.auth-brand p').forEach((el) => { el.textContent = fr ? T('brandSub') : 'Institut Universitaire du Golfe de Guinée (IUG) — live school bus tracking in Douala, Cameroon.'; });
     const sideH = $('.auth-side-inner h2'); if (sideH) sideH.innerHTML = fr ? T('sideTitle') : 'Every journey,<br>visible in real time.';
-    const feats = ['featLive','featFleet','featAlerts','featSeats','featStudent'];
-    const enFeats = ['Live map','Fleet & routes','Instant alerts','Seat booking','Student view'];
+    const feats = ['featLive', 'featFleet', 'featAlerts', 'featSeats', 'featStudent'];
+    const enFeats = ['Live map', 'Fleet & routes', 'Instant alerts', 'Seat booking', 'Student view'];
     $$('.auth-side .feature-list li').forEach((li, i) => { if (feats[i]) li.firstChild.textContent = (fr ? T(feats[i]) : enFeats[i]) + ' — '; });
-    $$('.auth-stats > div').forEach((dEl, i) => { const sp = dEl.querySelector('span'); if (sp) sp.textContent = fr ? T(['statTables','statRoles','statPerms'][i]) : ['data tables','roles','permissions'][i]; });
+    $$('.auth-stats > div').forEach((dEl, i) => { const sp = dEl.querySelector('span'); if (sp) sp.textContent = fr ? T(['statTables', 'statRoles', 'statPerms'][i]) : ['data tables', 'roles', 'permissions'][i]; });
     document.title = document.getElementById('loginForm') ? (fr ? 'Se connecter · School Bus Tracker' : 'Sign in · School Bus Tracker') : (fr ? 'Tableau de bord · School Bus Tracker' : 'Dashboard · School Bus Tracker');
     // dashboard shell
     set('#logoutBtn span', fr ? T('signout') : 'Sign out');
@@ -118,7 +118,7 @@
       const route = routes[i % 3];
       const stopIdx = i % (route.stops.length - 1);
       return {
-        id: 'stu-' + (i + 1), admission_no: 'IUG-' + String(2026001 + i), full_name: name, grade: null, programme: ['BSc Computer Science','BSc Nursing','BBa Business Administration','LLB Law','MBBS Medicine','BEng Civil Engineering','BSc Mass Communication','MSc Computer Science'][i % 8], study_level: [100,200,300,400,500][i % 5],
+        id: 'stu-' + (i + 1), admission_no: 'IUG-' + String(2026001 + i), full_name: name, grade: null, programme: ['BSc Computer Science', 'BSc Nursing', 'BBa Business Administration', 'LLB Law', 'MBBS Medicine', 'BEng Civil Engineering', 'BSc Mass Communication', 'MSc Computer Science'][i % 8], study_level: [100, 200, 300, 400, 500][i % 5],
         route_id: route.id, stop_id: route.stops[stopIdx].id, bus_id: 'bus-' + ((i % 3) + 1),
         direction: 'to_school', consent_granted: i % 7 !== 5, status: 'active',
         user_id: i === 0 ? 'u-3' : null, user_email: i === 0 ? 'student@iug.cm' : null
@@ -581,8 +581,10 @@
     }
     if (trips) {
       const prev = {}; (d.trips || []).forEach((t) => { prev[t.id] = t; });
-      d.trips = trips.map((t) => { const p = prev[t.id] || {};
-        return Object.assign({}, t, { progress: t.status === 'completed' ? 1 : (p.progress || 0), speed: p.speed || 0, nextStopIdx: p.nextStopIdx || 0, stop_arrivals: p.stop_arrivals || {} }); });
+      d.trips = trips.map((t) => {
+        const p = prev[t.id] || {};
+        return Object.assign({}, t, { progress: t.status === 'completed' ? 1 : (p.progress || 0), speed: p.speed || 0, nextStopIdx: p.nextStopIdx || 0, stop_arrivals: p.stop_arrivals || {} });
+      });
     }
     const alerts = pick(settled[6], 'alerts'), incidents = pick(settled[7], 'incidents'), users = pick(settled[8], 'users'), auditRows = pick(settled[9], 'audit');
     if (alerts) d.alerts = alerts.map((a) => Object.assign({}, a, { acknowledged: a.status === 'acknowledged' }));
@@ -864,7 +866,17 @@
   }
 
   function renderAccountPicker() {
-    const slots = (SB.api && SB.api.slots) ? SB.api.slots() : {};
+    const allSlots = (SB.api && SB.api.slots) ? SB.api.slots() : {};
+    // Which account is this tab acting as? sessionStorage keeps the active slot.
+    // When a student has just signed out / is on the login page, the picker must
+    // never list administrator or driver logins — only student accounts show.
+    let activeRole = null;
+    try { const a = SB.api && SB.api.activeSlot ? SB.api.activeSlot() : null; if (a && a.user) activeRole = a.user.role_code || a.user.role; } catch (e) { /* ignore */ }
+    // After a student signs out the active slot is cleared, so remember in this tab
+    // that the last account here was a student — the picker then stays student-only.
+    let stuGuard = false; try { stuGuard = sessionStorage.getItem('sbt_student_guard') === '1'; } catch (e) { /* ignore */ }
+    const stuOnly = activeRole === 'STU' || (!activeRole && stuGuard);
+    const slots = stuOnly ? Object.fromEntries(Object.entries(allSlots).filter(([, v]) => v && v.user && (v.user.role_code || v.user.role) === 'STU')) : allSlots;
     const keys = Object.keys(slots).filter((k) => slots[k] && slots[k].user);
     if (!keys.length) return;
     keys.sort((a, b) => ((slots[b].at || 0) - (slots[a].at || 0)));
@@ -881,6 +893,7 @@
     function paramsAddMode() { try { return new URLSearchParams(location.search).get('add') === '1'; } catch (e) { return false; } }
   }
   function doLogin(u) {
+    try { if ((u.role_code || u.role) === 'STU') sessionStorage.setItem('sbt_student_guard', '1'); else sessionStorage.removeItem('sbt_student_guard'); } catch (e) { /* ignore */ }
     const sess = { user: { id: u.id, full_name: u.full_name, email: u.email, role_code: u.role_code || u.role, role: u.role || u.role_code, phone: u.phone, school_id: u.school_id, must_change_password: !!u.must_change_password }, at: Date.now() };
     try { localStorage.setItem('sbt_session', JSON.stringify(sess)); } catch (e) { /* ignore */ }
     u.last_login = new Date().toISOString();
@@ -912,21 +925,29 @@
     const btn = document.getElementById('switchBtn'); if (!btn) return;
     let slots = {}; try { slots = (SB.api && SB.api.slots) ? SB.api.slots() : {}; } catch (e) { slots = {}; }
     const activeKey = sess && sess.slotKey ? sess.slotKey : null;
-    const others = Object.keys(slots).filter((k) => k !== activeKey && slots[k] && slots[k].user);
-    const total = Object.keys(slots).length;
-    const show = sess && sess.api && total > 1;
+    // Student AND driver sessions must not see the account switcher at all:
+    // for a student, only student slots are ever shown; for a driver the button
+    // is hidden outright (managers/admins keep full multi-account switching).
+    const activeRole = sess && sess.user ? (sess.user.role_code || sess.user.role) : null;
+    const visibleSlots = (activeRole === 'STU') ? Object.fromEntries(Object.entries(slots).filter(([, v]) => v && v.user && (v.user.role_code || v.user.role) === 'STU')) : slots;
+    const others = Object.keys(visibleSlots).filter((k) => k !== activeKey && visibleSlots[k] && visibleSlots[k].user);
+    const total = Object.keys(visibleSlots).length;
+    const show = sess && sess.api && total > 1 && activeRole !== 'DRV' && activeRole !== 'STU';
     btn.classList.toggle('hidden', !show);
     btn.addEventListener('click', async () => {
-      const rows = Object.keys(slots).map((k) => { const s = slots[k]; const u = s.user || {}; const isActive = k === activeKey; const ini = (u.full_name || '?').split(' ').map((x) => x[0]).slice(0, 2).join('').toUpperCase(); return '<div class="slot-row"><span class="avatar">' + esc(ini) + '</span><div class="grow"><div class="slot-name">' + esc(u.full_name || k) + (isActive ? ' <span class="badge badge-soft">' + LT('Now', T('nowbadge')) + '</span>' : '') + '</div><div class="slot-meta">' + esc(roleLabel(u.role_code || u.role)) + ' \u00b7 ' + esc(u.email || k) + '</div></div>' + (isActive ? '' : '<button class="btn btn-sm btn-primary" data-switch="' + esc(k) + '">' + LT('Open', T('openacct')) + '</button>') + '<button class="btn btn-sm btn-ghost" data-signout="' + esc(k) + '" style="color:var(--danger)">' + LT('Sign out', T('signout')) + '</button></div>'; }).join('');
+      const rows = Object.keys(visibleSlots).map((k) => { const s = visibleSlots[k]; const u = s.user || {}; const isActive = k === activeKey; const ini = (u.full_name || '?').split(' ').map((x) => x[0]).slice(0, 2).join('').toUpperCase(); return '<div class="slot-row"><span class="avatar">' + esc(ini) + '</span><div class="grow"><div class="slot-name">' + esc(u.full_name || k) + (isActive ? ' <span class="badge badge-soft">' + LT('Now', T('nowbadge')) + '</span>' : '') + '</div><div class="slot-meta">' + esc(roleLabel(u.role_code || u.role)) + ' \u00b7 ' + esc(u.email || k) + '</div></div>' + (isActive ? '' : '<button class="btn btn-sm btn-primary" data-switch="' + esc(k) + '">' + LT('Open', T('openacct')) + '</button>') + '<button class="btn btn-sm btn-ghost" data-signout="' + esc(k) + '" style="color:var(--danger)">' + LT('Sign out', T('signout')) + '</button></div>'; }).join('');
       const m = SB.modal('<div class="modal-head"><div><h2>' + LT('Switch account', T('switchaccount')) + '</h2><div class="sub muted small">' + LT('All these accounts stay signed in on this browser. Opening one keeps the others signed in.', 'Tous ces comptes restent connectés dans ce navigateur. L’ouverture d’un compte conserve les autres connectés.') + '</div></div><button class="icon-btn" data-close="1" aria-label="Close">' + SB.icon('x') + '</button></div><div class="modal-body"><div class="slot-list">' + rows + '</div><p class="small muted">Tip: open this site in a second tab to run two accounts at the same time \u2014 each tab keeps its own active account.</p></div><div class="modal-foot"><button class="btn btn-outline" data-close="1">' + LT('Cancel', T('cancel')) + '</button><button class="btn btn-outline" id="addAccountBtn">' + LT('+ Add account', '+ Ajouter un compte') + '</button></div>');
       SB.bind(m, '[data-close]', 'click', () => SB.closeModal());
       SB.bind(m, '[data-switch]', 'click', (e, b) => switchAccount(b.dataset.switch));
       SB.bind(m, '[data-signout]', 'click', async (e, b) => { const em = b.dataset.signout; if (em !== activeKey) { signOutAccount(em); } else { SB.closeModal(); if (await confirmDialog(LT('Sign out', T('signout')), LT('Sign out this account on this device? Other accounts stay signed in.', 'Déconnecter ce compte sur cet appareil ? Les autres comptes restent connectés.'), LT('Sign out', T('signout')), true)) logout(); } });
-      const addBtn = m.querySelector('#addAccountBtn'); if (addBtn) addBtn.addEventListener('click', () => { SB.closeModal(); location.replace('index.php?add=1'); });
+      const addBtn = m.querySelector('#addAccountBtn'); if (addBtn && activeRole === 'STU') addBtn.style.display = 'none'; if (addBtn) addBtn.addEventListener('click', () => { SB.closeModal(); location.replace('index.php?add=1'); });
     });
   }
   function logout() {
     if (SB.state) SB.state._loggingOut = true;
+    // Remember a student sign-out in this tab so the login page picker that
+    // follows never lists administrator/driver accounts to the student.
+    try { const r = SB.state && SB.state.user ? (SB.state.user.role_code || SB.state.user.role) : (readSession() ? ((readSession().user || {}).role_code || (readSession().user || {}).role) : null); if (r === 'STU') sessionStorage.setItem('sbt_student_guard', '1'); else sessionStorage.removeItem('sbt_student_guard'); } catch (e) { /* ignore */ }
     // Sign out only the ACTIVE account; other signed-in accounts (slots) stay put.
     // If slots remain, go to a switcher on the login page instead of a blank sign-in.
     const finish = () => {
@@ -1180,6 +1201,14 @@
   /* ==========================================================================
      OVERVIEW (Administrator)
      ========================================================================== */
+  function recentActivityRows(d) {
+    // Overview feed: never show the detail text, and never show administrator
+    // activity to students or drivers. Admins see the full feed; other roles
+    // only see their own (and system) activity, without details.
+    const myRole = SB.state && SB.state.user ? (SB.state.user.role_code || SB.state.user.role) : null;
+    const hideAdmin = myRole === 'STU' || myRole === 'DRV';
+    return (d.audit || []).filter((a) => !hideAdmin || (a.role || '') !== 'ADM').slice(0, 6);
+  }
   function viewOverview(root) {
     const d = Store.data;
     const trips = Store.todayTrips();
@@ -1204,39 +1233,39 @@
       statCard('Open alerts', openAlerts.length, 'bell', openAlerts.length ? 'red' : 'green', openAlerts.length ? 'Need acknowledgement' : 'All clear', '') +
       '</div>' +
       '<div class="grid grid-2-1">' +
-        '<div class="card"><div class="card-head"><div><h2>Trips — last 12 school days</h2><div class="sub">Completed and scheduled runs per day</div></div><span class="badge badge-soft">simulated</span></div><div class="card-body"><div class="chart-box" id="trendChart"></div></div></div>' +
-        '<div class="card"><div class="card-head"><h2>Fleet status</h2></div><div class="card-body">' + SB.charts.donut(fleetSegments) + '</div></div>' +
+      '<div class="card"><div class="card-head"><div><h2>Trips — last 12 school days</h2><div class="sub">Completed and scheduled runs per day</div></div><span class="badge badge-soft">simulated</span></div><div class="card-body"><div class="chart-box" id="trendChart"></div></div></div>' +
+      '<div class="card"><div class="card-head"><h2>Fleet status</h2></div><div class="card-body">' + SB.charts.donut(fleetSegments) + '</div></div>' +
       '</div>' +
       '<div class="grid grid-3">' +
-        statCard('Seats reserved', seatTotals.reserved, 'armchair', 'cyan', 'Held for students · ' + seatTotals.capacity + ' seats on today’s trips', '') +
-        statCard('Seats occupied', seatTotals.occupied, 'circle-check', 'green', 'Students boarded and seated', '') +
-        statCard('Seats available', seatTotals.available, 'armchair', '', 'Grace period ' + (d.school.grace_period_minutes || 3) + ' min after arrival', '') +
+      statCard('Seats reserved', seatTotals.reserved, 'armchair', 'cyan', 'Held for students · ' + seatTotals.capacity + ' seats on today’s trips', '') +
+      statCard('Seats occupied', seatTotals.occupied, 'circle-check', 'green', 'Students boarded and seated', '') +
+      statCard('Seats available', seatTotals.available, 'armchair', '', 'Grace period ' + (d.school.grace_period_minutes || 3) + ' min after arrival', '') +
       '</div>' +
       '<div class="grid grid-2-1">' +
-        '<div class="card"><div class="card-head"><h2>Active trips</h2><button class="btn btn-sm btn-outline" data-goto="live">Open live map ' + SB.icon('arrow-right') + '</button></div><div class="card-body flush"><div class="table-wrap"><table class="table stack"><thead><tr><th>Route</th><th>Bus / Driver</th><th style="width:160px">Progress</th><th>ETA</th><th>Status</th></tr></thead><tbody>' +
-          (active.length ? active.map((t) => {
-            const r = Store.route(t.route_id), b = Store.bus(t.bus_id), dr = Store.driver(t.driver_id);
-            return '<tr><td data-label="Route"><div class="primary-cell">' + esc(r.name) + '</div><div class="secondary-cell">' + esc(r.direction === 'to_school' ? 'To IUG (Douala)' : 'From IUG (Douala)') + '</div></td>' +
-              '<td data-label="Bus / Driver"><div class="primary-cell">' + esc(b.plate_no) + '</div><div class="secondary-cell">' + esc(dr.full_name) + '</div></td>' +
-              '<td data-label="Progress"><div class="progress"><i style="width:' + Math.round(t.progress * 100) + '%"></i></div><div class="secondary-cell" style="margin-top:3px">' + Math.round(t.progress * 100) + '% complete</div></td>' +
-              '<td data-label="ETA">' + SB.tripEta(t) + ' min</td><td data-label="Status">' + SB.statusBadge(t.status) + '</td></tr>';
-          }).join('') : '<tr><td colspan="5"><div class="empty"><div class="big">' + SB.icon('route') + '</div>No trips running right now.</div></td></tr>') +
-        '</tbody></table></div></div></div>' +
-        '<div class="card"><div class="card-head"><h2>Latest alerts</h2><button class="btn btn-sm btn-ghost" data-goto="alerts">All</button></div><ul class="list-plain">' +
-          d.alerts.slice(0, 5).map((a) => '<li><span class="ico-bubble" style="background:var(--' + ({ high: 'danger', critical: 'danger', medium: 'warning', low: 'info' }[a.severity]) + '-soft)">' + (a.type === 'delay' ? SB.icon('timer') : a.type === 'route_deviation' ? SB.icon('compass') : a.type === 'idle' ? SB.icon('pause') : SB.icon('map-pin')) + '</span><div class="grow"><div class="t">' + esc(a.message) + '</div><div class="d">' + SB.sevBadge(a.severity) + ' · ' + relTime(a.created_at) + '</div></div></li>').join('') +
-        '</ul></div>' +
+      '<div class="card"><div class="card-head"><h2>Active trips</h2><button class="btn btn-sm btn-outline" data-goto="live">Open live map ' + SB.icon('arrow-right') + '</button></div><div class="card-body flush"><div class="table-wrap"><table class="table stack"><thead><tr><th>Route</th><th>Bus / Driver</th><th style="width:160px">Progress</th><th>ETA</th><th>Status</th></tr></thead><tbody>' +
+      (active.length ? active.map((t) => {
+        const r = Store.route(t.route_id), b = Store.bus(t.bus_id), dr = Store.driver(t.driver_id);
+        return '<tr><td data-label="Route"><div class="primary-cell">' + esc(r.name) + '</div><div class="secondary-cell">' + esc(r.direction === 'to_school' ? 'To IUG (Douala)' : 'From IUG (Douala)') + '</div></td>' +
+          '<td data-label="Bus / Driver"><div class="primary-cell">' + esc(b.plate_no) + '</div><div class="secondary-cell">' + esc(dr.full_name) + '</div></td>' +
+          '<td data-label="Progress"><div class="progress"><i style="width:' + Math.round(t.progress * 100) + '%"></i></div><div class="secondary-cell" style="margin-top:3px">' + Math.round(t.progress * 100) + '% complete</div></td>' +
+          '<td data-label="ETA">' + SB.tripEta(t) + ' min</td><td data-label="Status">' + SB.statusBadge(t.status) + '</td></tr>';
+      }).join('') : '<tr><td colspan="5"><div class="empty"><div class="big">' + SB.icon('route') + '</div>No trips running right now.</div></td></tr>') +
+      '</tbody></table></div></div></div>' +
+      '<div class="card"><div class="card-head"><h2>Latest alerts</h2><button class="btn btn-sm btn-ghost" data-goto="alerts">All</button></div><ul class="list-plain">' +
+      d.alerts.slice(0, 5).map((a) => '<li><span class="ico-bubble" style="background:var(--' + ({ high: 'danger', critical: 'danger', medium: 'warning', low: 'info' }[a.severity]) + '-soft)">' + (a.type === 'delay' ? SB.icon('timer') : a.type === 'route_deviation' ? SB.icon('compass') : a.type === 'idle' ? SB.icon('pause') : SB.icon('map-pin')) + '</span><div class="grow"><div class="t">' + esc(a.message) + '</div><div class="d">' + SB.sevBadge(a.severity) + ' · ' + relTime(a.created_at) + '</div></div></li>').join('') +
+      '</ul></div>' +
       '</div>' +
       '<div class="grid grid-2">' +
-        '<div class="card"><div class="card-head"><h2>Fleet compliance</h2></div><div class="card-body"><div class="stack" style="gap:10px">' +
-          d.buses.map((b) => {
-            const ini = new Date(b.inspection_expiry) - new Date(); const days = Math.ceil(ini / 86400000);
-            const bad = days < 30;
-            return '<div class="bar-row"><span style="font-weight:600">' + esc(b.plate_no) + '</span><div class="bar-track"><div class="bar-fill" style="width:' + Math.max(8, Math.min(100, 100 - Math.max(0, days))) + '%;background:var(--' + (bad ? 'danger' : 'success') + ')"></div></div><span class="val">' + days + 'd</span></div>';
-          }).join('') +
-        '</div><p class="hint" style="text-align:left;margin-top:12px">Days until next inspection per bus. Red = due within 30 days.</p></div></div>' +
-        '<div class="card"><div class="card-head"><h2>Recent activity</h2>' + (SB.can('audit.view') ? '<button class="btn btn-sm btn-ghost" data-goto="audit">Audit log</button>' : '') + '</div><ul class="list-plain">' +
-          d.audit.slice(0, 6).map((a) => '<li><span class="ico-bubble">' + SB.icon(({ SIGNIN_SUCCESS: 'log-in', TRIP_STARTED: 'bus', TRIP_ENDED: 'flag', ALERT_ACKNOWLEDGED: 'bell', STUDENT_ASSIGNED: 'graduation-cap', ROUTE_CREATED: 'map-pin', CONFIG_UPDATED: 'settings', USER_SUSPENDED: 'user-x', INCIDENT_CREATED: 'triangle-alert', INCIDENT_ACKNOWLEDGED: 'triangle-alert', SEAT_RESERVED: 'armchair', SEAT_RELEASED: 'undo-2', STUDENT_BOARDED: 'circle-check', RESERVATION_EXPIRED: 'hourglass', STOP_ARRIVAL: 'map-pin' }[a.action] || 'file-text')) + '</span><div class="grow"><div class="t">' + esc(a.actor) + ' · ' + esc(cap(a.action.replace(/_/g, ' ').toLowerCase())) + '</div><div class="d">' + esc(a.detail || a.entity || '') + '</div></div><span class="when">' + relTime(a.at) + '</span></li>').join('') +
-        '</ul></div>' +
+      '<div class="card"><div class="card-head"><h2>Fleet compliance</h2></div><div class="card-body"><div class="stack" style="gap:10px">' +
+      d.buses.map((b) => {
+        const ini = new Date(b.inspection_expiry) - new Date(); const days = Math.ceil(ini / 86400000);
+        const bad = days < 30;
+        return '<div class="bar-row"><span style="font-weight:600">' + esc(b.plate_no) + '</span><div class="bar-track"><div class="bar-fill" style="width:' + Math.max(8, Math.min(100, 100 - Math.max(0, days))) + '%;background:var(--' + (bad ? 'danger' : 'success') + ')"></div></div><span class="val">' + days + 'd</span></div>';
+      }).join('') +
+      '</div><p class="hint" style="text-align:left;margin-top:12px">Days until next inspection per bus. Red = due within 30 days.</p></div></div>' +
+      '<div class="card"><div class="card-head"><h2>Recent activity</h2>' + (SB.can('audit.view') ? '<button class="btn btn-sm btn-ghost" data-goto="audit">Audit log</button>' : '') + '</div><ul class="list-plain">' +
+      recentActivityRows(d).map((a) => '<li><span class="ico-bubble">' + SB.icon(({ SIGNIN_SUCCESS: 'log-in', TRIP_STARTED: 'bus', TRIP_ENDED: 'flag', ALERT_ACKNOWLEDGED: 'bell', STUDENT_ASSIGNED: 'graduation-cap', ROUTE_CREATED: 'map-pin', CONFIG_UPDATED: 'settings', USER_SUSPENDED: 'user-x', INCIDENT_CREATED: 'triangle-alert', INCIDENT_ACKNOWLEDGED: 'triangle-alert', SEAT_RESERVED: 'armchair', SEAT_RELEASED: 'undo-2', STUDENT_BOARDED: 'circle-check', RESERVATION_EXPIRED: 'hourglass', STOP_ARRIVAL: 'map-pin' }[a.action] || 'file-text')) + '</span><div class="grow"><div class="t">' + esc(a.actor) + ' · ' + esc(cap(a.action.replace(/_/g, ' ').toLowerCase())) + '</div></div><span class="when">' + relTime(a.at) + '</span></li>').join('') + (recentActivityRows(d).length ? '' : '<li><div class="empty small">No recent activity to show.</div></li>') +
+      '</ul></div>' +
       '</div></div>';
 
     const hist = d.history.slice().reverse();
