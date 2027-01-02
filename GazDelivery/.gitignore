@@ -6,4 +6,19 @@ app/build/
 android/app/build/
 local.properties
 backend/config.php
+backend/cache/
 android/app/google-services.json
+
+# Signing key & build artefacts — never commit (keep release-keystore.jks backed up privately)
+release-keystore.jks
+*.jks
+artifacts/*.apk
+share/*.apk
+share/*.zip
+.gradle/
+local.properties
+android/local.properties
+
+# Firebase service-account key (FCM) — keep outside htdocs, never commit
+*firebase-adminsdk*.json
+service-account*.json
